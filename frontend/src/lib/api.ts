@@ -1,5 +1,8 @@
 // Types and fetch helpers for the FastAPI backend (cryptobot/api.py).
 
+/** Only the AI bot goes short; missing means long. */
+export type Side = "long" | "short"
+
 export type Position = {
   entry_time: string
   entry_price: number
@@ -8,11 +11,13 @@ export type Position = {
   take_profit: number | null
   breakeven_active: boolean
   qty: number | null
+  side?: Side
   unrealized_pct?: number
 }
 
 export type Bot = {
   id: string
+  name: string | null
   symbol: string
   timeframe: string
   strategy: string
@@ -41,6 +46,7 @@ export type Marker = {
   time: number
   kind: "entry" | "exit"
   source: "paper" | "backtest"
+  side: Side
   price: number
   pnl_pct?: number
   reason?: string
@@ -58,6 +64,7 @@ export type Trade = {
   pnl_usd: number
   reason: string
   position_pct: number | null
+  side?: Side | null
 }
 
 export type Metrics = {
@@ -77,6 +84,26 @@ export type Metrics = {
 export type Backtest = { start: string; metrics: Metrics; equity: Point[]; buy_hold: Point[]; trades: Trade[] }
 
 export type Signal = { id: number; bot_id: string; candle_time: string; side: "BUY" | "SELL"; price: number; acted: number }
+
+/** /api/exams: a strategy from a video. The money fields exist only when its rule is recomputed from live candles. */
+export type Exam = {
+  id: string
+  title: string
+  market: string
+  video: string
+  channel: string
+  published: string
+  claim: string
+  result: string
+  verdict: "failed" | "held" | "running" | "unclear"
+  until?: number
+  since?: number
+  hold_since?: number
+  fall_since?: number
+  hold_fall_since?: number
+  updated?: string
+  series?: { time: number; value: number; hold: number }[]
+}
 
 export type SiteConfig = {
   email_enabled: boolean

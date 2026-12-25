@@ -195,7 +195,24 @@ class DonchianStrategy(BaseStrategy):
         return f"Donchian {self.p.entry_period}/{self.p.exit_period}"
 
 
-STRATEGIES = {s.name: s for s in (EmaCrossStrategy, DonchianStrategy)}
+class LearnerStrategy(BaseStrategy):
+    """Lets the self-learning model sit in config/bots.yaml. It never signals from indicator columns:
+    ai_bot.py asks the model itself, live and in the backtest."""
+
+    name = "btc_ai"
+
+    def entry_exit(self, df):
+        no = pd.Series(False, index=df.index)
+        return no, no.copy()
+
+    def own_lookback(self):
+        return 0
+
+    def describe(self):
+        return "Kendi kendine öğrenen model · long ve short · stop ATR×2 · günlük mum dönünce çıkar · deneme aşamasında"
+
+
+STRATEGIES = {s.name: s for s in (EmaCrossStrategy, DonchianStrategy, LearnerStrategy)}
 
 
 def build_strategy(name: str, params: dict):

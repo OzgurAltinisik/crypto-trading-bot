@@ -37,9 +37,15 @@ export const REASONS: Record<string, string> = {
   "SELL SIGNAL": "Satış sinyali",
   "BREAKEVEN STOP": "Başabaş stop",
   "TRAILING STOP": "İz süren stop",
+  "DAILY CANDLE": "Günlük mum döndü",
+  "TIME LIMIT": "60 gün doldu",
 }
 
-export const STRATEGY_NAMES: Record<string, string> = { donchian: "Donchian kırılımı", ema_cross: "EMA kesişimi" }
+export const STRATEGY_NAMES: Record<string, string> = {
+  donchian: "Donchian kırılımı",
+  ema_cross: "EMA kesişimi",
+  btc_ai: "Kendi kendine öğrenen model",
+}
 
 export function cssVar(name: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()

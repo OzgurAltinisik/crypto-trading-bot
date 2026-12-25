@@ -24,6 +24,7 @@ class Trade:
     balance_after: float
     qty: Optional[float] = None
     position_pct: Optional[float] = None   # position value as % of balance at entry
+    side: str = "long"
 
 
 @dataclass

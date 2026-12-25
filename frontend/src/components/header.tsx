@@ -33,6 +33,7 @@ export function Header({ overview, error, updatedAt }: { overview: Overview | nu
           <a className="hover:text-ink" href="#backtest">Backtest</a>
           <a className="hover:text-ink" href="#islemler">İşlemler</a>
           <a className="hover:text-ink" href="#nasil">Nasıl çalışır</a>
+          <a className="hover:text-ink" href="/sinav">Strateji sınavı</a>
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">
           <a

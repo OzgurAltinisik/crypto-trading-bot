@@ -4,6 +4,7 @@
     /pozisyonlar           open positions with unrealised P/L
     /islemler              last closed trades
     /abone btc [alim]      alerts when the BTC bot trades ('alim' = entries only)
+    /abone ai              alerts from the bot named "BTC AI"
     /abone hepsi           alerts from every bot
     /iptal btc | /iptal    stop alerts from one bot / from all
     /aboneliklerim         current subscriptions
@@ -29,13 +30,14 @@ import requests
 from . import alerts
 from .config import AppConfig
 from .notifier import TelegramNotifier
+from .position import open_pnl_pct
 from .storage import Storage
 
 log = logging.getLogger(__name__)
 
 COMMANDS = [
     ("durum", "Botların durumu: /durum ya da /durum btc"),
-    ("abone", "Bildirim al: /abone btc, /abone hepsi alim"),
+    ("abone", "Bildirim al: /abone btc, /abone ai, /abone hepsi alim"),
     ("iptal", "Bildirimi durdur: /iptal btc, /iptal"),
     ("aboneliklerim", "Aboneliklerin"),
     ("pozisyonlar", "Açık pozisyonlar"),
@@ -128,14 +130,13 @@ class TelegramCommands:
             return self._my_subscriptions(chat_id)
         if cmd == "botlar":
             return "\n".join(["<b>Botlar</b>"] + [
-                f"• <b>{html.escape(self._coin(b))}</b> — {html.escape(b.symbol)} {b.timeframe} · <code>{html.escape(b.id)}</code>"
+                f"• <b>{html.escape(b.label)}</b> — {html.escape(b.symbol)} {b.timeframe} · <code>{html.escape(b.id)}</code>"
                 for b in self.bots
             ] + ["", "Abone olmak için: /abone btc (ya da bot kodu)"])
         if cmd in ("durum", "pozisyonlar"):
             bots = self._select(args)
             if bots is None:
-                coins = ", ".join(sorted({self._coin(b).lower() for b in self.bots}))
-                return f"Bu coin için bot yok. Botlar: {coins}\nÖrnek: /{cmd} btc ya da /{cmd}"
+                return f"Bu coin için bot yok. Botlar: {self._words()}\nÖrnek: /{cmd} btc ya da /{cmd}"
             return self._status(bots) if cmd == "durum" else self._positions(bots)
         if cmd == "islemler":
             return self._trades()
@@ -148,8 +149,21 @@ class TelegramCommands:
     def _coin(bot) -> str:
         return bot.symbol.split("/")[0]
 
+    def _words(self) -> str:
+        """What can follow /abone: coins, and the last word of a bot's own name."""
+        return ", ".join(sorted({(b.name or self._coin(b)).split()[-1].lower() for b in self.bots}))
+
+    @staticmethod
+    def _title(bot) -> str:
+        return html.escape(bot.name or bot.symbol)
+
+    @staticmethod
+    def _named(bot, word: str) -> bool:
+        """'ai' finds the bot called 'BTC AI'."""
+        return word in (bot.name or "").lower().split()
+
     def _resolve(self, words: list[str]) -> Optional[list[str]]:
-        """['btc'] -> first enabled BTC bot; ['hepsi'] -> all; bot ids work too. None if unknown."""
+        """['btc'] -> first enabled BTC bot; ['hepsi'] -> all; bot ids and names work too. None if unknown."""
         names = [w for w in words if w not in ENTRY_WORDS]
         if not names:
             return None
@@ -158,7 +172,8 @@ class TelegramCommands:
         ids = []
         for w in names:
             bot = next((b for b in self.bots if b.id.lower() == w), None) or \
-                next((b for b in self.bots if self._coin(b).lower() == w), None)
+                next((b for b in self.bots if self._coin(b).lower() == w), None) or \
+                next((b for b in self.bots if self._named(b, w)), None)
             if bot is None:
                 return None
             ids.append(bot.id)
@@ -168,18 +183,18 @@ class TelegramCommands:
         """Bots to *show*: no argument or 'hepsi' -> all; 'btc' -> every BTC bot; a bot id -> that bot."""
         if not words or any(w in ALL_WORDS for w in words):
             return list(self.bots)
-        picked = [b for b in self.bots if b.id.lower() in words or self._coin(b).lower() in words]
+        picked = [b for b in self.bots if b.id.lower() in words or self._coin(b).lower() in words
+                  or any(self._named(b, w) for w in words)]
         return picked or None
 
     def _names(self, ids: list[str]) -> str:
         by_id = {b.id: b for b in self.bots}
-        return ", ".join(f"{self._coin(by_id[i])} ({by_id[i].timeframe})" for i in ids if i in by_id) or "—"
+        return ", ".join(f"{by_id[i].label} ({by_id[i].timeframe})" for i in ids if i in by_id) or "—"
 
     def _subscribe(self, chat_id: str, args: list[str]) -> str:
         ids = self._resolve(args)
         if ids is None:
-            coins = ", ".join(sorted({self._coin(b).lower() for b in self.bots}))
-            return f"Hangi bot? Örnek: /abone btc · /abone hepsi · /abone eth alim\nBotlar: {coins}"
+            return f"Hangi bot? Örnek: /abone btc · /abone hepsi · /abone eth alim\nBotlar: {self._words()}"
         existing = self.storage.get_subscriber("telegram", chat_id)
         bots = list(dict.fromkeys((existing["bots"] if existing else []) + ids))
         if any(a in ENTRY_WORDS for a in args):
@@ -230,10 +245,10 @@ class TelegramCommands:
             price = prices.get(b.symbol)
             bal = st.get("balance", b.initial_balance)
             ret = (bal / b.initial_balance - 1) * 100
-            state = "Pozisyonda" if pos else "Beklemede"
+            state = ("Short pozisyonda" if pos.get("side") == "short" else "Pozisyonda") if pos else "Beklemede"
             if pos and price:
-                state += f" ({(price * (1 - b.fee) / pos['entry_price'] - 1) * 100:+.2f}%)"
-            lines.append(f"<b>{html.escape(b.symbol)}</b> {b.timeframe} · {fmt_price(price)}")
+                state += f" ({open_pnl_pct(pos, price, b.fee):+.2f}%)"
+            lines.append(f"<b>{self._title(b)}</b> {b.timeframe} · {fmt_price(price)}")
             lines.append(f"   {state} · bakiye ${bal:,.0f} ({ret:+.1f}%)")
             last = max(filter(None, [pos["entry_time"] if pos else None, activity.get(b.id, {}).get("last_exit")]), default=None)
             lines.append(f"   Son işlem: {ago_tr(last)}")
@@ -251,10 +266,10 @@ class TelegramCommands:
         lines = ["<b>Açık pozisyonlar</b>"]
         for b, p in open_bots:
             price = prices.get(b.symbol)
-            pnl = f"{(price * (1 - b.fee) / p['entry_price'] - 1) * 100:+.2f}%" if price else "—"
+            pnl = f"{open_pnl_pct(p, price, b.fee):+.2f}%" if price else "—"
             lines += [
                 "",
-                f"<b>{html.escape(b.symbol)}</b> {b.timeframe} · K/Z <b>{pnl}</b>",
+                f"<b>{self._title(b)}</b> {b.timeframe} · {(p.get('side') or 'long').upper()} · K/Z <b>{pnl}</b>",
                 f"   Giriş {fmt_price(p['entry_price'])} · şimdi {fmt_price(price)}",
                 f"   Stop {fmt_price(p['stop'])}" + (f" · hedef {fmt_price(p['take_profit'])}" if p.get("take_profit") else ""),
                 f"   Açılış {p['entry_time'][:16].replace('T', ' ')} UTC",
@@ -316,17 +331,29 @@ class TelegramCommands:
             offset = backlog[-1]["update_id"] + 1 if backlog else None
         except Exception:
             log.exception("Telegram command setup failed")
+        failures = 0
         while not self._stop.is_set():
             try:
                 updates = self._api("getUpdates", offset=offset, timeout=25, allowed_updates=["message"]) or []
+                if failures >= 3:
+                    log.info("Telegram connection back after %d failed attempts", failures)
+                failures = 0
                 for u in updates:
                     offset = u["update_id"] + 1
                     out = self.handle_update(u)
                     if out:
                         self.notifier.send(out[1], chat_id=out[0])
-            except Exception as e:
-                log.warning("Telegram polling error: %s", e)
-                self._stop.wait(5)
+            except requests.RequestException as e:
+                # home internet drops long-poll connections now and then; retrying is enough.
+                # Only warn when it keeps failing (~1 minute or more).
+                failures += 1
+                (log.warning if failures == 3 else log.debug)(
+                    "Telegram connection problem (%d in a row), retrying: %s", failures, e)
+                self._stop.wait(min(60, 5 * failures))
+            except Exception:
+                failures += 1
+                log.exception("Telegram polling error")
+                self._stop.wait(min(60, 5 * failures))
 
     def start(self) -> None:
         if not self.token:

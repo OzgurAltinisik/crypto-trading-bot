@@ -102,9 +102,9 @@ export function PriceChart({ data, scheme, fitKey }: { data: ChartData | null; s
     const markers: SeriesMarker<Time>[] = data.markers.map((m) => {
       const paper = m.source === "paper"
       const color = paper ? (m.kind === "entry" || (m.pnl_pct ?? 0) > 0 ? cssVar("--up") : cssVar("--down")) : cssVar("--faint")
-      return m.kind === "entry"
-        ? { time: m.time as Time, position: "belowBar", shape: "arrowUp", color, text: paper ? "AL" : "" }
-        : { time: m.time as Time, position: "aboveBar", shape: "arrowDown", color, text: paper ? "SAT " + pct(m.pnl_pct, 1) : "" }
+      const buy = (m.kind === "entry") === (m.side !== "short") // a short is opened by selling and closed by buying
+      const text = (m.side === "short" ? (buy ? "KAPAT" : "SHORT") : buy ? "AL" : "SAT") + (m.kind === "exit" ? " " + pct(m.pnl_pct, 1) : "")
+      return { time: m.time as Time, position: buy ? "belowBar" : "aboveBar", shape: buy ? "arrowUp" : "arrowDown", color, text: paper ? text : "" }
     })
     s.setMarkers(markers)
 

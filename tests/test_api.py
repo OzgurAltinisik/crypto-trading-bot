@@ -101,3 +101,37 @@ def test_invite_key(setup):
     # cookie is now set on the client
     assert c.get("/api/overview").status_code == 200
     assert c.get("/").status_code in (200, 503)   # 503 = frontend not built yet
+
+
+def test_two_requests_can_share_the_candle_cache(tmp_path, monkeypatch):
+    """The panel asks for chart and backtest at once; neither may read a file the other is still writing."""
+    import threading
+    import time
+
+    import pandas as pd
+
+    from cryptobot.data import fetch_history
+
+    ex, errors, whole = FakeExchange(), [], pd.DataFrame.to_csv
+
+    def slowly(self, path, **kw):
+        open(path, "w").close()                                   # a half-written file for a moment
+        time.sleep(0.05)
+        whole(self, path, **kw)
+
+    monkeypatch.setattr(pd.DataFrame, "to_csv", slowly)
+
+    def ask():
+        try:
+            assert len(fetch_history(ex, "X/USDT", "4h", pd.Timestamp("2020-01-01", tz="UTC"), cache_dir=tmp_path)) > 1000
+        except Exception as e:
+            errors.append(e)
+
+    ask()
+    threads = [threading.Thread(target=ask) for _ in range(4)]
+    for t in threads:
+        t.start()
+        time.sleep(0.02)
+    for t in threads:
+        t.join()
+    assert not errors

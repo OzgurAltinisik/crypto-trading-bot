@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Optional
 
 import yaml
 
@@ -24,10 +25,15 @@ class BotConfig:
     initial_balance: float = 10_000.0
     fee: float = 0.001
     sizing: Sizing = field(default_factory=Sizing)
+    name: Optional[str] = None      # shown instead of the coin, e.g. "BTC AI"; its words work in /abone
     strategy: object = field(init=False, repr=False)
 
     def __post_init__(self):
         self.strategy = build_strategy(self.strategy_name, self.params)
+
+    @property
+    def label(self) -> str:
+        return self.name or self.symbol.split("/")[0]
 
 
 @dataclass
@@ -67,6 +73,7 @@ def load_config(path: Path = DEFAULT_CONFIG) -> AppConfig:
                 timeframe=b["timeframe"],
                 strategy_name=b["strategy"],
                 params=b.get("params", {}),
+                name=b.get("name"),
                 enabled=b.get("enabled", True),
                 initial_balance=b.get("initial_balance", defaults.get("initial_balance", 10_000.0)),
                 fee=b.get("fee", defaults.get("fee", 0.001)),

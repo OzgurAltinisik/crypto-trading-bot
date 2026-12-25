@@ -42,8 +42,8 @@ function Hero({ overview }: { overview: Overview | null }) {
         <span className="block text-faint">şeffaf sonuçlarla.</span>
       </h1>
       <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
-        Donchian kanal kırılımı stratejisi BTC, ETH ve SOL'de 7/24 çalışır. Her işlemde bakiyenin küçük bir kısmı riske edilir. Sinyaller, pozisyonlar ve
-        backtest sonuçları bu panelde herkese açık.
+        Donchian kanal kırılımı stratejisi BTC, ETH ve SOL'de 7/24 çalışır; BTC'de ayrıca kendi kendine öğrenen bir model deneniyor. Her işlemde bakiyenin
+        küçük bir kısmı riske edilir. Sinyaller, pozisyonlar ve backtest sonuçları bu panelde herkese açık.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
         <a href="#bildirim" className="inline-flex items-center gap-2 bg-inv px-4 py-2.5 text-[14px] font-semibold text-inv-ink hover:opacity-90">
@@ -51,6 +51,9 @@ function Hero({ overview }: { overview: Overview | null }) {
         </a>
         <a href="#botlar" className="inline-flex items-center gap-2 border border-line-strong px-4 py-2.5 text-[14px] hover:border-ink">
           Botları incele
+        </a>
+        <a href="/sinav" className="inline-flex items-center gap-2 border border-line-strong px-4 py-2.5 text-[14px] hover:border-ink">
+          Strateji sınavı
         </a>
       </div>
       <Frame className="mt-8" innerClassName="grid grid-cols-2 lg:grid-cols-4 [&>*:nth-child(3)]:border-l-0 lg:[&>*:nth-child(3)]:border-l [&>*:nth-child(n+3)]:border-t lg:[&>*:nth-child(n+3)]:border-t-0">
@@ -66,6 +69,7 @@ function Hero({ overview }: { overview: Overview | null }) {
 function PositionBar({ bot }: { bot: Bot }) {
   const p = bot.position
   if (!p) return null
+  const short = p.side === "short"
   const size = p.qty != null ? (p.qty * p.entry_price) / bot.balance * 100 : 100
   const items: [string, React.ReactNode][] = [
     ["Giriş", money(p.entry_price)],
@@ -75,8 +79,10 @@ function PositionBar({ bot }: { bot: Bot }) {
     ["Açık K/Z", <span className={tone(p.unrealized_pct)}>{pct(p.unrealized_pct)}</span>],
   ]
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 border border-line bg-up-bg px-3 py-2.5 text-[13px]">
-      <Tag tone="up">Açık pozisyon · {when(p.entry_time)}</Tag>
+    <div className={cn("mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 border border-line px-3 py-2.5 text-[13px]", short ? "bg-down-bg" : "bg-up-bg")}>
+      <Tag tone={short ? "down" : "up"}>
+        Açık {short ? "short" : "pozisyon"} · {when(p.entry_time)}
+      </Tag>
       {items.map(([k, v]) => (
         <span key={k} className="text-muted">
           {k} <b className="tabular font-semibold text-ink">{v}</b>
@@ -113,7 +119,7 @@ function ChartSection({
     <Frame innerClassName="p-4 sm:p-5" id="grafik">
       <SectionTitle
         eyebrow={bot.id}
-        title={`${bot.symbol} · ${bot.timeframe}`}
+        title={`${bot.name ?? bot.symbol} · ${bot.timeframe}`}
         right={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
             {legend.map((n) => (
@@ -228,11 +234,11 @@ export default function App() {
         </section>
 
         {bot && (
-          <div className="mt-8 grid gap-6">
+          <div className="mt-8 grid grid-cols-1 gap-6">
             <div className="scroll-mt-20">
               <ChartSection bot={bot} chart={chart.data} error={chart.error} scheme={scheme} days={days} setDays={setDays} />
             </div>
-            <div className="grid gap-6 lg:grid-cols-[1.55fr_1fr]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.55fr_1fr]">
               <div className="scroll-mt-20">
                 <BacktestPanel bt={bt.data} error={bt.error} scheme={scheme} />
               </div>
@@ -257,7 +263,7 @@ export default function App() {
         </div>
       </main>
 
-      <HowItWorks bt={bt.data} botLabel={bot ? bot.symbol.split("/")[0] + " Donchian" : "BTC"} />
+      <HowItWorks bt={bt.data} botLabel={bot ? (bot.name ?? bot.symbol.split("/")[0] + (bot.strategy === "donchian" ? " Donchian" : " EMA")) : "BTC"} />
 
       <footer className="border-t border-line bg-paper">
         <div className="mx-auto flex max-w-[1180px] flex-col gap-3 px-4 py-6 text-[12.5px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">

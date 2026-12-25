@@ -54,6 +54,16 @@ New-Item -ItemType Directory -Force -Path data\logs | Out-Null
 $TunnelLog = Join-Path $Root "data\logs\tunnel.log"
 if (Test-Path $TunnelLog) { Remove-Item $TunnelLog -Force -ErrorAction SilentlyContinue }
 
+# Windows yeni açıldıysa internet birkaç saniye sonra gelir (en çok 5 dakika beklenir)
+function Test-Internet {
+    $c = [System.Net.Sockets.TcpClient]::new()
+    try { return $c.ConnectAsync("api.binance.com", 443).Wait(3000) } catch { return $false } finally { $c.Close() }
+}
+for ($i = 0; $i -lt 60 -and -not (Test-Internet); $i++) {
+    if ($i -eq 0) { Write-Host "İnternet bekleniyor..." -ForegroundColor Yellow }
+    Start-Sleep -Seconds 5
+}
+
 Write-Host "==> Cloudflare tüneli açılıyor..." -ForegroundColor Cyan
 $tunnel = Start-Process cloudflared -ArgumentList @("tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:$Port", "--logfile", $TunnelLog) `
     -WindowStyle Hidden -PassThru
@@ -66,18 +76,18 @@ for ($i = 0; $i -lt 60 -and -not $url; $i++) {
         if ($m) { $url = $m.Matches[0].Value }
     }
 }
-if (-not $url) {
-    Write-Host "Tünel adresi alınamadı. Ayrıntı: $TunnelLog" -ForegroundColor Red
-    Stop-Process -Id $tunnel.Id -ErrorAction SilentlyContinue
-    exit 1
-}
-
-$env:PUBLIC_URL = $url          # Telegram mesajlarındaki linkler bu adresi kullanır
-try { Set-Clipboard -Value $url } catch {}
-
 Write-Host ""
-Write-Host "  Site adresi (panoya kopyalandı):" -ForegroundColor Green
-Write-Host "  $url" -ForegroundColor Green
+if ($url) {
+    try { Set-Clipboard -Value $url } catch {}
+    Write-Host "  Site adresi (panoya kopyalandı):" -ForegroundColor Green
+    Write-Host "  $url" -ForegroundColor Green
+} else {
+    # site internete açılamadı diye bot durmasın
+    $url = "http://localhost:$Port"
+    Write-Host "  Tünel adresi alınamadı (ayrıntı: $TunnelLog)." -ForegroundColor Yellow
+    Write-Host "  Bot yine de çalışıyor; site yalnız bu bilgisayarda: $url" -ForegroundColor Yellow
+}
+$env:PUBLIC_URL = $url          # Telegram mesajlarındaki linkler bu adresi kullanır
 Write-Host ""
 Write-Host "  Bu pencereyi KAPATMA. Durdurmak için Ctrl+C." -ForegroundColor Yellow
 Write-Host "  Not: adres her başlatmada değişir; arkadaşlarına yenisini gönder." -ForegroundColor Yellow

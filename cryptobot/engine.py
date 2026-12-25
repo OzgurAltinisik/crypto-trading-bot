@@ -18,21 +18,13 @@ from datetime import datetime, timezone
 import pandas as pd
 
 from .account import Event, PaperAccount
-from .alerts import EmailSender, OutboxSender, queue_trade_alerts
+from .alerts import REASONS_TR, EmailSender, OutboxSender, queue_trade_alerts
 from .config import AppConfig, BotConfig
 from .data import fetch_closed_candles, make_exchange, timeframe_ms, with_retry
 from .notifier import TelegramNotifier
 from .storage import Storage
 
 log = logging.getLogger(__name__)
-
-REASONS_TR = {
-    "STOP-LOSS": "Stop-loss",
-    "TAKE-PROFIT": "Hedef",
-    "SELL SIGNAL": "Satış sinyali",
-    "BREAKEVEN STOP": "Başabaş stop",
-    "TRAILING STOP": "İz süren stop",
-}
 
 FETCH_LIMIT = 1000          # Binance max per request; enough to warm up EMA200
 CANDLE_CLOSE_GRACE_MS = 5_000
@@ -140,7 +132,7 @@ class LiveBot:
                     entry_price=t.entry_price, exit_time=t.exit_time, exit_price=t.exit_price,
                     initial_stop=t.initial_stop, pnl_pct=t.pnl_pct, pnl_usd=t.pnl_usd,
                     reason=t.reason, balance_after=t.balance_after,
-                    qty=t.qty, position_pct=t.position_pct,
+                    qty=t.qty, position_pct=t.position_pct, side=t.side,
                 )
             self.persist()
             self.notifier.send(self.message(e))
@@ -205,13 +197,20 @@ class LiveBot:
         ]))
 
 
+def bot_class(cfg: BotConfig) -> type[LiveBot]:
+    if cfg.strategy_name == "btc_ai":
+        from .ai_bot import AiBot
+        return AiBot
+    return LiveBot
+
+
 class Engine:
     def __init__(self, config: AppConfig, notifier: TelegramNotifier):
         self.config = config
         self.exchange = make_exchange(config.exchange)
         self.storage = Storage(config.db_path)
         self.notifier = notifier
-        self.bots = [LiveBot(b, self.exchange, self.storage, notifier) for b in config.bots if b.enabled]
+        self.bots = [bot_class(b)(b, self.exchange, self.storage, notifier) for b in config.bots if b.enabled]
         self.running = True
         self.outbox = OutboxSender(self.storage, EmailSender.from_env(), os.getenv("TELEGRAM_TOKEN") or None)
         self.commands = None

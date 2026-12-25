@@ -25,13 +25,17 @@ export function BotCard({ bot, active, onSelect }: { bot: Bot; active: boolean; 
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-[15px] font-semibold tracking-tight">
-            {base}
-            <span className="text-faint">/{quote}</span>
+            {bot.name ?? (
+              <>
+                {base}
+                <span className="text-faint">/{quote}</span>
+              </>
+            )}
             <span className="ml-1.5 font-mono text-[11px] font-normal text-muted">{bot.timeframe}</span>
           </div>
           <div className="mt-0.5 text-[12px] text-muted">{STRATEGY_NAMES[bot.strategy] ?? bot.strategy}</div>
         </div>
-        {p ? <Tag tone="up">Pozisyonda</Tag> : <Tag>Beklemede</Tag>}
+        {!p ? <Tag>Beklemede</Tag> : p.side === "short" ? <Tag tone="down">Short pozisyonda</Tag> : <Tag tone="up">Pozisyonda</Tag>}
       </div>
 
       <div className="flex items-baseline justify-between gap-2">

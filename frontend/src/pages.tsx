@@ -6,11 +6,12 @@ import { Logo } from "@/components/header"
 import { BotPicker, EventsPicker } from "@/components/subscribe"
 import { api, type Events, type SiteConfig, type Subscription } from "@/lib/api"
 
-function Shell({ children }: { children: React.ReactNode }) {
+export function Shell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
+  const width = wide ? "max-w-[980px]" : "max-w-[760px]"
   return (
     <>
       <header className="border-b border-line bg-paper/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[760px] items-center justify-between px-4 py-3 sm:px-6">
+        <div className={`mx-auto flex ${width} items-center justify-between px-4 py-3 sm:px-6`}>
           <a href="/" className="flex items-center gap-2.5 text-ink">
             <span className="grid size-8 place-items-center bg-inv text-inv-ink">
               <Logo className="size-4.5" />
@@ -22,7 +23,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           </a>
         </div>
       </header>
-      <main className="mx-auto max-w-[760px] px-4 py-10 sm:px-6">{children}</main>
+      <main className={`mx-auto ${width} px-4 py-10 sm:px-6`}>{children}</main>
     </>
   )
 }

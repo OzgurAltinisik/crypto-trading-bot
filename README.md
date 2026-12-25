@@ -37,6 +37,7 @@ The backtester and the live engine share the **same strategy and the same positi
 | `eth_donchian_4h` | ETH/USDT | 4h | same |
 | `sol_donchian_4h` | SOL/USDT | 4h | same (weakest since 2025, under watch) |
 | `btc_ema50_200` | BTC/USDT | 4h | EMA 50/200 cross, RSI < 70, 8% stop. Baseline. |
+| `btc_ai` | BTC/USDT | 4h | Self-learning model, long and short, 1% risk. On trial with paper money: it did **not** pass its exam ([rules of the trial](research/btc_ai/DENEME.md), [results](research/btc_ai/SONUC.md), both in Turkish) |
 | `btc_ema9_21_atr`, `eth_ema9_21_atr` | 1h | | v1 strategies, **disabled**: they lost money out of sample |
 
 To add a pair or change a parameter, edit `config/bots.yaml`. No code changes are needed.
@@ -65,7 +66,7 @@ The live Donchian parameters are **one shared set** for all three coins. The who
 What we learned:
 - **Trend following on 4h works on crypto; 1h EMA crossovers do not.** They trade too often and fees plus noise eat the edge.
 - **A slow exit matters most.** A 50-bar exit beats 10 or 20. Trailing stops and fixed targets cut the big winners that pay for many small losses.
-- **The EMA200 trend filter helps; ADX is neutral.**
+- **The EMA200 trend filter helps; other entry filters don't.** ADX, the daily trend, volume, a cool-down, a wider margin and an ML helper were tested on 41 coins. The best 10% of trades make all the profit, and every filter throws some of them away ([research/noise](research/noise/SONUC.md), in Turkish).
 - **The win rate is low (~25%).** Profits come from a few long trends, so expect long losing streaks.
 
 ## Position sizing
@@ -130,7 +131,8 @@ python -m pytest              # tests
 - a candle chart with the strategy's channel/EMA lines, paper trades and backtest trades,
 - backtest metrics with an equity curve against buy & hold,
 - the latest signals and the trade history,
-- whether the engine is running (heartbeat).
+- whether the engine is running (heartbeat),
+- `/sinav`: strategies from YouTube videos, rebuilt with the same rules and split at the day of the video: what they earned before it and what after.
 
 Build the frontend once (and after every UI change):
 
@@ -178,17 +180,20 @@ cryptobot/
   data.py         Binance candles (closed only), pagination, CSV cache, retries
   storage.py      SQLite: bot_state, trades, signals
   engine.py       live engine
+  ai_bot.py       the self-learning model (research/btc_ai) as a live bot
   backtest.py     backtester, metrics, charts
   optimize.py     walk-forward parameter search
   notifier.py     Telegram notifications
   telegram_bot.py Telegram commands (/abone, /iptal, /durum, ...)
   alerts.py       subscriber alerts: templates, SMTP, outbox sender
+  exams.py        strategies from videos, before and after the day they were published (/sinav)
   api.py          FastAPI dashboard API + invite-key access, serves web/dist
 frontend/         React + TypeScript + Tailwind dashboard (Vite)
   src/components/ui/   shadcn-style UI components (ink-orbit-features)
   src/components/      dashboard sections (bot cards, charts, backtest, trades)
 config/bots.yaml  bot definitions
 config/optimize.yaml  walk-forward experiments
+research/         the experiments behind the self-learning model
 tests/            unit + engine tests (fake exchange)
 data/             bot.db, candle cache, logs (git-ignored)
 ```

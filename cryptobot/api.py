@@ -31,6 +31,8 @@ from . import alerts
 from .backtest import run_backtest
 from .config import AppConfig, BotConfig
 from .data import fetch_history, make_exchange, timeframe_ms, with_retry
+from .exams import EXAMS, grade
+from .position import open_pnl_pct
 from .storage import Storage
 
 log = logging.getLogger(__name__)
@@ -114,9 +116,18 @@ class Market:
         def load():
             start = pd.Timestamp(BACKTEST_START, tz="UTC")
             warm = start - pd.Timedelta(milliseconds=timeframe_ms(bot.timeframe) * bot.strategy.warmup_bars)
+            if bot.strategy_name == "btc_ai":            # brings its own candles
+                return run_backtest(bot, BACKTEST_START)
             candles = fetch_history(self.exchange, bot.symbol, bot.timeframe, warm, cache_dir=self.config.cache_dir)
             return run_backtest(bot, BACKTEST_START, candles=candles)
         return self.cache.get(("backtest", bot.id), 6 * 3600, load)
+
+    def exams(self) -> list[dict]:
+        """Strategies from videos, before and after the video. New candles arrive by themselves."""
+        def load():
+            df = fetch_history(self.exchange, "BTC/USDT", "4h", pd.Timestamp("2018-01-01", tz="UTC"), cache_dir=self.config.cache_dir)
+            return [grade(e, df) for e in EXAMS]
+        return self.cache.get("exams", 6 * 3600, load)
 
 
 # ---------- app ----------
@@ -179,9 +190,9 @@ def create_app(config: AppConfig, exchange=None, dashboard_key: Optional[str] = 
             pos = st.get("position")
             if pos and price.get("last"):
                 pos = dict(pos)
-                pos["unrealized_pct"] = (price["last"] * (1 - b.fee) / pos["entry_price"] - 1) * 100
+                pos["unrealized_pct"] = open_pnl_pct(pos, price["last"], b.fee)
             out.append({
-                "id": b.id, "symbol": b.symbol, "timeframe": b.timeframe,
+                "id": b.id, "name": b.name, "symbol": b.symbol, "timeframe": b.timeframe,
                 "strategy": b.strategy_name, "description": b.strategy.describe(),
                 "risk_per_trade_pct": b.sizing.risk_per_trade * 100 if b.sizing.risk_per_trade else None,
                 "initial_balance": b.initial_balance,
@@ -228,10 +239,11 @@ def create_app(config: AppConfig, exchange=None, dashboard_key: Optional[str] = 
             for t in trades:
                 et = floor_to_candle(t["entry_time"], tf_ms)
                 xt = floor_to_candle(t["exit_time"], tf_ms)
+                side = t.get("side") or "long"
                 if et >= first:
-                    markers.append({"time": et, "kind": "entry", "source": source, "price": t["entry_price"]})
+                    markers.append({"time": et, "kind": "entry", "source": source, "side": side, "price": t["entry_price"]})
                 if xt >= first:
-                    markers.append({"time": xt, "kind": "exit", "source": source, "price": t["exit_price"],
+                    markers.append({"time": xt, "kind": "exit", "source": source, "side": side, "price": t["exit_price"],
                                     "pnl_pct": t["pnl_pct"], "reason": t["reason"]})
 
         add_trade_markers(storage.trades(b.id, 500), "paper")
@@ -277,9 +289,17 @@ def create_app(config: AppConfig, exchange=None, dashboard_key: Optional[str] = 
             get_bot(bot_id)
         return clean(storage.signals(bot_id, max(1, min(limit, 500))))
 
+    @app.get("/api/exams")
+    def exams():
+        try:
+            return clean(market.exams())
+        except Exception as e:
+            log.exception("Exams failed")
+            raise HTTPException(502, f"exams unavailable: {e}")
+
     # ---------------- subscriptions ----------------
     limiter = RateLimiter(max_hits=5, window_seconds=15 * 60)
-    bot_names = {b.id: f"{b.symbol.split('/')[0]} ({b.timeframe})" for b in bots.values()}
+    bot_names = {b.id: f"{b.label} ({b.timeframe})" for b in bots.values()}
 
     def check_prefs(bot_ids: list[str], events: str) -> list[str]:
         ids = list(dict.fromkeys(bot_ids))
@@ -375,6 +395,7 @@ def create_app(config: AppConfig, exchange=None, dashboard_key: Optional[str] = 
     # ---------------- pages (client-side routes share index.html) ----------------
     @app.get("/abonelik", include_in_schema=False)
     @app.get("/gizlilik", include_in_schema=False)
+    @app.get("/sinav", include_in_schema=False)
     @app.get("/", include_in_schema=False)
     def index():
         page = DIST_DIR / "index.html"

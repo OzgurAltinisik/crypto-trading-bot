@@ -42,16 +42,19 @@ Diğer satırlara dokunma. `SMTP_...` satırları boş kalacak (e-posta kapalı,
 ```
 
 - Bu adresi tarayıcında aç: site orada.
-- Telegram'da botuna `/abone btc` yaz; `/durum` ile durumu gör.
+- Telegram'da botuna `/abone btc` yaz; kendi kendine öğrenen model için `/abone ai`. `/durum` ile durumu gör.
 - Adresi arkadaşlarına gönder. Onlar sadece linke tıklar ve botu açar, hiçbir şey kurmaz.
 
 **Pencereyi kapatma.** Pencere açık kaldığı sürece bilgisayar uykuya geçmez. Durdurmak için pencerede `Ctrl+C`.
+
+**Windows açılınca kendiliğinden başlasın** istersen bir kez şunu çalıştır: `powershell -ExecutionPolicy Bypass -File scripts\windows\otomatik-baslat.ps1`. Bot simge durumunda açılır. Kapatmak için Ayarlar → Uygulamalar → Başlangıç → *Kripto Sinyal*.
 
 ## Bilmen gerekenler
 
 - **Adres her başlatmada değişir.** Yeniden başlatınca arkadaşlarına yeni linki gönder. (Telegram botu değişmez; abonelikler kaybolmaz.)
 - **Dizüstü bilgisayarda kapağı kapatınca** Windows uyuyabilir. Denemede kapağı açık bırak ya da Ayarlar → Sistem → Güç bölümünden "kapak kapatılınca hiçbir şey yapma" seç.
 - **Windows güncellemesi** bilgisayarı yeniden başlatabilir; sonra `baslat.bat`'ı tekrar çalıştır. Kaçırılan mumlar açılışta işlenir, stop seviyeleri de kontrol edilir.
+- **Yapay zeka botu** (`btc_ai`) bilgisayar kapalıyken kaçırdığı işlemleri de açılışta sırayla işler, mesajda "Geç haber" yazar. İlk açılışı biraz uzun sürebilir; geçmiş fiyatlar yoksa kendisi indirir (~150 MB).
 - **Veriler** `data\` klasöründe (`bot.db`). VPS'e geçerken bu dosyayı taşırsan geçmiş işlemler ve aboneler korunur.
 - **Loglar:** `data\logs\engine.log` (bot), `data\logs\tunnel.log` (tünel).
 

@@ -60,6 +60,16 @@ bots:
       stop_type: pct
       stop_value: 0.08
 
+  # Self-learning model, BTC only, goes long and short. On trial with paper money since 24 Dec 2026: it did
+  # not pass its exam, so judge it by these trades (research/btc_ai/DENEME.md). The default 0.1% fee is the
+  # whole round trip on futures; the funding really paid is added when a trade closes.
+  - id: btc_ai
+    name: BTC AI
+    symbol: BTC/USDT
+    timeframe: 4h
+    strategy: btc_ai         # decisions come from research/btc_ai, there are no parameters to set here
+    risk_per_trade: 0.01
+
   # v1 strategies: lost money out of sample (walk-forward -31% BTC, -34% ETH). Disabled.
   - id: btc_ema9_21_atr
     enabled: false

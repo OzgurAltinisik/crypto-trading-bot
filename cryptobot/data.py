@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from pathlib import Path
 from typing import Optional
@@ -63,6 +64,9 @@ def fetch_closed_candles(
     return drop_open_candle(to_frame(rows), timeframe, exchange.milliseconds())
 
 
+_cache_locks: dict[tuple, threading.Lock] = {}
+
+
 def fetch_history(
     exchange: ccxt.Exchange,
     symbol: str,
@@ -74,6 +78,13 @@ def fetch_history(
     """All closed candles from `since` to `until` (default: now), paginated.
 
     With `cache_dir`, candles are stored as CSV and only missing ones fetched."""
+    # The website loads chart and backtest at the same time from the same file: one at a time,
+    # or one thread reads what another is still writing.
+    with _cache_locks.setdefault((str(cache_dir), symbol, timeframe), threading.Lock()):
+        return _fetch_history(exchange, symbol, timeframe, since, until, cache_dir)
+
+
+def _fetch_history(exchange, symbol, timeframe, since, until, cache_dir) -> pd.DataFrame:
     since = pd.Timestamp(since, tz="UTC") if since.tzinfo is None else since
     cached = pd.DataFrame()
     cache_file = None

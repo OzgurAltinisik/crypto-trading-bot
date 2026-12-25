@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS trades (
     reason          TEXT NOT NULL,
     balance_after   REAL NOT NULL,
     qty             REAL,
-    position_pct    REAL
+    position_pct    REAL,
+    side            TEXT               -- long / short; NULL in old rows = long
 );
 CREATE TABLE IF NOT EXISTS signals (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -100,9 +101,9 @@ class Storage:
             c.executescript(SCHEMA)
             # migrations for databases created by older versions
             cols = {r["name"] for r in c.execute("PRAGMA table_info(trades)")}
-            for col in ("qty", "position_pct"):
+            for col, kind in (("qty", "REAL"), ("position_pct", "REAL"), ("side", "TEXT")):
                 if col not in cols:
-                    c.execute(f"ALTER TABLE trades ADD COLUMN {col} REAL")
+                    c.execute(f"ALTER TABLE trades ADD COLUMN {col} {kind}")
 
     @contextmanager
     def _conn(self):

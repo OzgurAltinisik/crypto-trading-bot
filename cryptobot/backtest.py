@@ -80,6 +80,9 @@ def run_backtest(
     candles: pd.DataFrame | None = None,
 ) -> BacktestResult:
     """Fetch candles (plus warm-up history before `start`) and replay them."""
+    if bot.strategy_name == "btc_ai":
+        from .ai_bot import backtest
+        return backtest(bot, start, end)
     start_ts = _utc(start)
     end_ts = _utc(end) if end is not None else None
     strat = bot.strategy

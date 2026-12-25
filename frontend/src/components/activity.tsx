@@ -127,6 +127,7 @@ export function TradesTable({
             <thead>
               <tr className="border-b border-line text-left font-mono text-[10.5px] tracking-[0.06em] text-faint">
                 <th className="px-4 py-2 font-normal sm:px-2">Bot</th>
+                <th className="px-2 py-2 font-normal">Yön</th>
                 <th className="px-2 py-2 font-normal">Giriş</th>
                 <th className="px-2 py-2 font-normal">Çıkış</th>
                 <th className="px-2 py-2 text-right font-normal">Giriş $</th>
@@ -143,6 +144,7 @@ export function TradesTable({
                     {t.bot_id ?? botId}
                     {tab === "backtest" && <span className="ml-2 font-mono text-[10.5px] font-normal text-faint">bt</span>}
                   </td>
+                  <td className="px-2 py-2.5 text-muted">{t.side === "short" ? "Short" : "Long"}</td>
                   <td className="px-2 py-2.5 text-muted">{when(t.entry_time)}</td>
                   <td className="px-2 py-2.5 text-muted">{when(t.exit_time)}</td>
                   <td className="tabular px-2 py-2.5 text-right">{money(t.entry_price)}</td>

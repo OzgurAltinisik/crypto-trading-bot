@@ -256,6 +256,7 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
 
 const COMMANDS: [string, string][] = [
   ["/abone btc", "BTC botu işleme girince ve çıkınca haber ver"],
+  ["/abone ai", "Kendi kendine öğrenen modelin işlemlerini al"],
   ["/abone hepsi", "Bütün botlardan haber al"],
   ["/abone eth alim", "Sadece alımlarda haber ver"],
   ["/durum btc", "BTC botu şu an ne durumda?"],

@@ -23,7 +23,7 @@ import time
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 import requests
 
@@ -37,6 +37,8 @@ REASONS_TR = {
     "SELL SIGNAL": "Satış sinyali",
     "BREAKEVEN STOP": "Başabaş stop",
     "TRAILING STOP": "İz süren stop",
+    "DAILY CANDLE": "Günlük mum döndü",
+    "TIME LIMIT": "60 gün doldu",
 }
 EVENTS = {"all": "alım + satım", "entry": "sadece alımlar"}
 
@@ -102,29 +104,32 @@ class Rendered:
 def render_trade_alert(kind: str, symbol: str, timeframe: str, bot_id: str, *, entry_price: float,
                        stop: Optional[float] = None, exit_price: Optional[float] = None,
                        pnl_pct: Optional[float] = None, reason: Optional[str] = None,
-                       token: str = "") -> Rendered:
-    """kind = 'entry' or 'exit'."""
+                       token: str = "", name: Optional[str] = None, side: str = "long",
+                       notes: Sequence[str] = ()) -> Rendered:
+    """kind = 'entry' or 'exit'. A named bot (the AI) says LONG or SHORT and adds its own `notes` (HTML lines)."""
     link = f"{public_url()}/?bot={bot_id}"
     if kind == "entry":
-        subject = f"🟢 {symbol} botu işleme girdi — {fmt_price(entry_price)}"
-        title = f"{symbol} botu işleme girdi"
+        title = f"{name}: {side.upper()} açıldı" if name else f"{symbol} botu işleme girdi"
+        subject = f"{'🔴' if side == 'short' else '🟢'} {title} — {fmt_price(entry_price)}"
         lines = [f"Giriş fiyatı: <b>{fmt_price(entry_price)}</b>"]
         if stop:
             lines.append(f"Stop: {fmt_price(stop)} ({(stop / entry_price - 1) * 100:+.2f}%)")
     else:
-        emoji = "✅" if (pnl_pct or 0) > 0 else "🔴"
-        subject = f"{emoji} {symbol} botu pozisyonu kapattı — {pnl_pct:+.2f}%"
-        title = f"{symbol} botu pozisyonu kapattı"
+        emoji = "✅" if (pnl_pct or 0) > 0 else "❌" if name else "🔴"
+        title = f"{name}: {side.upper()} kapandı" if name else f"{symbol} botu pozisyonu kapattı"
+        subject = f"{emoji} {title} — {pnl_pct:+.2f}%"
         lines = [
             f"Sebep: {html.escape(REASONS_TR.get(reason or '', reason or ''))}",
             f"Giriş {fmt_price(entry_price)} → çıkış {fmt_price(exit_price or 0)}",
             f"Sonuç: <b>{pnl_pct:+.2f}%</b>",
         ]
+    lines += notes
     lines.append(f'<span style="color:#7b7b7b">{html.escape(timeframe)} · {html.escape(bot_id)}</span>')
     ft, fh = _footer(token)
     plain = "\n".join(l.replace("<b>", "").replace("</b>", "") for l in lines[:-1])
     text = f"{title}\n\n{plain}\n\nPanel: {link}\n\n{ft}"
-    tg = f"<b>{html.escape(title)}</b>\n" + "\n".join(lines[:-1]) + f'\n<a href="{html.escape(link)}">Panelde gör</a>'
+    head = f"{subject.split()[0]} <b>{html.escape(title)}</b>" if name else f"<b>{html.escape(title)}</b>"
+    tg = head + "\n" + "\n".join(lines[:-1]) + f'\n<a href="{html.escape(link)}">Panelde gör</a>'
     return Rendered(subject, text, _email_html(title, lines, ("Panelde gör", link), fh), tg)
 
 

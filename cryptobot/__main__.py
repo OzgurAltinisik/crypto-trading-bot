@@ -156,7 +156,7 @@ def cmd_test_alert(cfg, _args):
     if not subs:
         print("No subscribers yet. In Telegram send /abone btc to your bot, then run this again.")
         return
-    names = {b.id: b.symbol.split("/")[0] for b in cfg.bots}
+    names = {b.id: b.label for b in cfg.bots}
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     for sub in subs:
         coins = ", ".join(names.get(b, b) for b in sub["bots"])

@@ -20,6 +20,7 @@ class Position:
     highest: Optional[float] = None          # highest price seen since entry
     trailed: bool = False                    # trailing stop has moved the stop
     qty: Optional[float] = None              # coins held; None = whole balance (v1 positions)
+    side: str = "long"                       # "short" only for the AI bot (ai_bot.py)
 
     @classmethod
     def open(cls, entry_time: str, price: float, fee: float, levels_fn) -> "Position":
@@ -94,6 +95,13 @@ def update_trailing(pos: Position, high: float) -> bool:
         pos.trailed = True
         return True
     return False
+
+
+def open_pnl_pct(pos: dict, price: float, fee: float) -> float:
+    """Percent gained if a stored position were closed at `price` now, after the exit fee."""
+    if pos.get("side") == "short":
+        return (1 - price * (1 + fee) / pos["entry_price"]) * 100
+    return (price * (1 - fee) / pos["entry_price"] - 1) * 100
 
 
 def pnl_pct(pos: Position, exit_price: float, fee: float) -> float:

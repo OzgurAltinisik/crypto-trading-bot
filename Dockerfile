@@ -22,6 +22,7 @@ COPY requirements.txt ./
 RUN pip install -r requirements.txt
 
 COPY cryptobot/ cryptobot/
+COPY research/ research/
 COPY config/ config/
 COPY --from=web /app/cryptobot/web/dist cryptobot/web/dist
 
