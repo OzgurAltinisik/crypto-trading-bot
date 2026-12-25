@@ -40,7 +40,7 @@ bots:
     strategy: donchian
     params: *donchian
 
-  - id: sol_donchian_4h      # weakest of the three since 2025: watch it
+  - id: sol_donchian_4h      # weakest of the three since 2024: watch it
     symbol: SOL/USDT
     timeframe: 4h
     risk_per_trade: 0.01     # smaller bets while its recent edge is weak

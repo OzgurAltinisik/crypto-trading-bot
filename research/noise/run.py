@@ -7,6 +7,7 @@
     python -m research.noise.run info      # after the decision: the main suggestions on 2024 onwards
     python -m research.noise.run worth     # how good a helper would have to be
     python -m research.noise.run spread    # my alternative: five channel lengths side by side
+    python -m research.noise.run recent    # the live rule period by period, with ranges (README)
 """
 from __future__ import annotations
 
@@ -51,6 +52,19 @@ def size() -> None:
             n = max(1, len(r) // 10)
             print(f"{name:15} {who:12} trades {len(r):5} | win {np.mean(r > 0):.0%} | mean {r.mean():+.2f}R | sum {r.sum():+.0f}R | worst fall {worst_fall(x):.0f}R | "
                   f"lost within 3 days: {quick.mean():.0%} of trades, {r[quick].sum():+.0f}R | best 10%: {top[:n].sum():+.0f}R, all others {top[n:].sum():+.0f}R")
+
+
+def recent() -> None:
+    """How sure can we be of the live Donchian rule in each period? Whole months are resampled, because coins move together."""
+    t = signals(load(), donchian)
+    t = t[t["base"]]
+    for who, own in (("BTC+ETH+SOL", t[t["coin"].isin(OWN)]), ("41 coins", t)):
+        for name, a, b in (("2018-2020", "2018", "2021"), ("2021-2023", "2021", "2024"), ("2024", "2024", "2025"), ("2025 on", "2025", "2100")):
+            x = own[(own["time"] >= a) & (own["time"] < b)]
+            g = x.groupby(x["time"].dt.strftime("%Y%m"))["r"].agg(["sum", "count"]).to_numpy()
+            s = g[np.random.default_rng(1).integers(0, len(g), (10_000, len(g)))].sum(1)
+            lo, hi = np.percentile(s[:, 0] / s[:, 1], [2.5, 97.5])
+            print(f"{who:12} {name:10} {len(x):5} trades | {x['r'].mean():+.2f}R each (95% {lo:+.2f} .. {hi:+.2f}) | win {(x['r'] > 0).mean():.0%} | last entry {x['time'].max():%Y-%m-%d}")
 
 
 def gap(t: pd.DataFrame, keep: np.ndarray) -> tuple[float, float, float]:
@@ -221,4 +235,4 @@ def worth() -> None:
 
 
 if __name__ == "__main__":
-    {"size": size, "rules": rules, "ai": ai, "spread": spread, "check": check, "info": info, "worth": worth}[sys.argv[1]](*sys.argv[2:])
+    {"size": size, "rules": rules, "ai": ai, "spread": spread, "recent": recent, "check": check, "info": info, "worth": worth}[sys.argv[1]](*sys.argv[2:])

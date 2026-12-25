@@ -2,10 +2,11 @@
 import pytest
 
 from cryptobot.config import AppConfig, BotConfig
+from cryptobot.limits import RateLimiter
 from cryptobot.notifier import TelegramNotifier
 from cryptobot.position import Position
 from cryptobot.storage import Storage
-from cryptobot.telegram_bot import TelegramCommands, parse_command
+from cryptobot.telegram_bot import PER_MINUTE, TelegramCommands, parse_command
 
 
 @pytest.fixture
@@ -43,6 +44,29 @@ def test_unauthorized_chat_gets_its_id(bot_env):
     assert chat == "999" and "999" in reply and "iznin yok" in reply
     assert cmds.handle_update({"update_id": 2, "channel_post": {"chat": {"id": 1}, "text": "/durum"}}) is None
     assert cmds.handle_update(msg("hello")) is None
+
+
+def test_a_chat_that_floods_is_told_once_and_the_others_are_not_affected(bot_env, monkeypatch):
+    cmds, _ = bot_env
+    now = [1000.0]
+    monkeypatch.setattr("cryptobot.limits.time.monotonic", lambda: now[0])
+    asked = []
+    cmds.prices = lambda syms: asked.append(1) or {}
+    assert all("Çok hızlı" not in cmds.handle_update(msg("/durum"))[1] for _ in range(PER_MINUTE))
+    assert "Çok hızlı" in cmds.handle_update(msg("/durum"))[1]
+    assert cmds.handle_update(msg("/durum")) is None and len(asked) == PER_MINUTE      # the exchange is left alone
+    assert "iznin yok" in cmds.handle_update(msg("/durum", chat=999))[1]
+    now[0] += 61
+    assert "BTC/USDT" in cmds.handle_update(msg("/durum"))[1]
+
+
+def test_the_limiter_forgets_quiet_visitors(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr("cryptobot.limits.time.monotonic", lambda: now[0])
+    limit = RateLimiter(1, 60, max_keys=3)
+    assert [limit.hit(k) for k in ("a", "b", "c", "a")] == [True, True, True, False]
+    now[0] = 100
+    assert limit.hit("d") and set(limit.hits) == {"d"}
 
 
 def test_status_positions_trades(bot_env):

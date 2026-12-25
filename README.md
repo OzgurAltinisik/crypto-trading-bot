@@ -1,5 +1,7 @@
 # Crypto Trading Signal Bot
 
+[![tests](https://github.com/OzgurAltinisik/crypto-trading-bot/actions/workflows/tests.yml/badge.svg)](https://github.com/OzgurAltinisik/crypto-trading-bot/actions/workflows/tests.yml)
+
 A multi-strategy crypto signal engine for Binance, built with Python. Strategies are prototyped in TradingView Pine Script, backtested on real Binance data and run live as paper-trading bots with Telegram alerts.
 
 > ⚠️ **Paper trading only.** No real orders are placed. Educational project, not financial advice.
@@ -35,7 +37,7 @@ The backtester and the live engine share the **same strategy and the same positi
 |---|---|---|---|
 | `btc_donchian_4h` | BTC/USDT | 4h | Donchian breakout: buy on a close above the 55-bar high while above EMA200; exit on a close below the 50-bar low or at the 2×ATR stop |
 | `eth_donchian_4h` | ETH/USDT | 4h | same |
-| `sol_donchian_4h` | SOL/USDT | 4h | same (weakest since 2025, under watch) |
+| `sol_donchian_4h` | SOL/USDT | 4h | same (weakest since 2024, under watch) |
 | `btc_ema50_200` | BTC/USDT | 4h | EMA 50/200 cross, RSI < 70, 8% stop. Baseline. |
 | `btc_ai` | BTC/USDT | 4h | Self-learning model, long and short, 1% risk. On trial with paper money: it did **not** pass its exam ([rules of the trial](research/btc_ai/DENEME.md), [results](research/btc_ai/SONUC.md), both in Turkish) |
 | `btc_ema9_21_atr`, `eth_ema9_21_atr` | 1h | | v1 strategies, **disabled**: they lost money out of sample |
@@ -61,10 +63,12 @@ Out-of-sample results (2021-06 → 2026-11, 0.1% fee per side):
 | EMA 9/21 + ATR BTC 1h (v1) | −31% | +97% | 3/11 |
 | EMA 9/21 + ATR ETH 1h (v1) | −34% | −24% | 4/11 |
 
+**Nearly all of this was earned before 2025.** In the test windows since December 2024 the same searches made +3% on BTC, −10% on ETH and −5% on SOL. More under [2025 and 2026](#2025-and-2026-nearly-flat).
+
 The live Donchian parameters are **one shared set** for all three coins. The whole neighbourhood around it (exit 50, EMA200 filter, no trailing stop) scores well on BTC, ETH and SOL, so it is not a single lucky combination.
 
 What we learned:
-- **Trend following on 4h works on crypto; 1h EMA crossovers do not.** They trade too often and fees plus noise eat the edge.
+- **Trend following on 4h worked on crypto until 2024 and has been flat since. 1h EMA crossovers lost money:** they trade too often, and fees plus noise eat the edge.
 - **A slow exit matters most.** A 50-bar exit beats 10 or 20. Trailing stops and fixed targets cut the big winners that pay for many small losses.
 - **The EMA200 trend filter helps; other entry filters don't.** ADX, the daily trend, volume, a cool-down, a wider margin and an ML helper were tested on 41 coins. The best 10% of trades make all the profit, and every filter throws some of them away ([research/noise](research/noise/SONUC.md), in Turkish).
 - **The win rate is low (~25%).** Profits come from a few long trends, so expect long losing streaks.
@@ -103,8 +107,27 @@ At 2%, the bot earns almost the same as going all-in with half the drawdown. SOL
 | eth_donchian_4h | 2024-01 → 2026-11 | +67.1% | −8.7% | −18.3% | −68.0% | 30 | 2.42 |
 | sol_donchian_4h | 2024-01 → 2026-11 | +10.4% | −17.7% | −15.6% | −78.5% | 35 | 1.46 |
 | btc_ema50_200 | 2024-01 → 2026-11 | +77.6% | +74.8% | −29.9% | −53.4% | 12 | 2.04 |
+| btc_donchian_4h | **2025-01** → 2026-11 | −1.4% | −21.1% | −15.7% | −53.4% | 23 | 0.94 |
+| eth_donchian_4h | **2025-01** → 2026-11 | +16.7% | −38.1% | −18.3% | −68.0% | 21 | 1.63 |
+| sol_donchian_4h | **2025-01** → 2026-11 | +4.2% | −55.4% | −15.6% | −78.5% | 24 | 1.26 |
+| btc_ema50_200 | **2025-01** → 2026-11 | −5.1% | −21.1% | −19.0% | −53.4% | 8 | 0.82 |
 
 The Donchian bots don't always beat buy & hold on return. What they offer is a similar or better return with a fraction of the drawdown: −15% to −25% instead of −50% to −95%.
+
+### 2025 and 2026: nearly flat
+
+Almost everything the bots earned since 2024 was earned in 2024. Below is the average result per trade of the Donchian rule after fees, by the year a trade was opened. 1R is what a trade loses at its first stop, and the 95% range comes from resampling whole months (`python -m research.noise.run recent`):
+
+| Opened | BTC + ETH + SOL | 95% range | 41 coins, delisted ones included | 95% range |
+|---|---|---|---|---|
+| 2018 to 2020 | +2.67R (66 trades) | +0.86 to +4.46 | +1.12R (685 trades) | +0.26 to +2.13 |
+| 2021 to 2023 | +3.10R (92) | +0.65 to +6.01 | +1.12R (1,425) | +0.06 to +2.29 |
+| 2024 | +2.50R (30) | +0.47 to +5.23 | +1.93R (428) | −0.31 to +4.70 |
+| **2025 to 2026-12** | **+0.26R (68)** | **−0.61 to +1.35** | **+0.11R (766)** | **−0.50 to +0.83** |
+
+- **The last row can't be told apart from zero.** The bots did far better than the falling coins, but they were out of the market about 70% of the time, so that alone is no proof of an edge.
+- **The upper rows flatter the three live pairs.** The pairs and the settings were chosen with those years in view. The 41 coins are the fairer test.
+- **A pause or the end of the edge?** The numbers can't tell: 2022 was a losing year too, and 2023 made up for it. That is what the paper trading is for.
 
 The v1 9/21 strategies were only profitable in the v1 scripts because RSI was smoothed with a plain EMA instead of TradingView's Wilder method. `rsi_smoothing: ema` reproduces that.
 
@@ -122,6 +145,8 @@ python -m cryptobot serve     # web dashboard on http://localhost:8000
 python -m cryptobot status    # balances, open positions, last trades
 python -m pytest              # tests
 ```
+
+Every push to `main` runs the tests, builds the dashboard and starts the Docker image on GitHub (`.github/workflows/tests.yml`).
 
 ## Web dashboard
 
@@ -167,7 +192,7 @@ bash deploy/update.sh         # later: backup, git pull, rebuild, restart
 
 Visitors don't install anything. On the website they enter an e-mail address, pick bots and "entries only" or "entries + exits", and confirm through a double opt-in link. Every mail has a preferences link and RFC 8058 one-click unsubscribe. On Telegram they send `/abone btc`, `/abone hepsi alim` or `/iptal` to the public bot.
 
-When a bot opens or closes a position, alerts are written to an `outbox` table. A sender thread in the engine delivers them over SMTP (any provider: Gmail app password without a domain, Brevo/Resend with one) and the Telegram API, with retries and de-duplication. Unconfirmed sign-ups are deleted after 7 days and sent-mail records after 30 days. The privacy notice is at `/gizlilik`.
+When a bot opens or closes a position, alerts are written to an `outbox` table. A sender thread in the engine delivers them over SMTP (any provider: Gmail app password without a domain, Brevo/Resend with one) and the Telegram API, with retries and de-duplication. Unconfirmed sign-ups are deleted after 7 days and sent-mail records after 30 days. The privacy notice is at `/gizlilik`. Sign-ups are limited to 5 per visitor in 15 minutes, Telegram commands to 12 per chat in a minute.
 
 ## Project structure
 
@@ -186,6 +211,7 @@ cryptobot/
   notifier.py     Telegram notifications
   telegram_bot.py Telegram commands (/abone, /iptal, /durum, ...)
   alerts.py       subscriber alerts: templates, SMTP, outbox sender
+  limits.py       how often one visitor or chat may ask for something
   exams.py        strategies from videos, before and after the day they were published (/sinav)
   api.py          FastAPI dashboard API + invite-key access, serves web/dist
 frontend/         React + TypeScript + Tailwind dashboard (Vite)

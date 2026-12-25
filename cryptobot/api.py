@@ -16,7 +16,6 @@ import os
 import re
 import threading
 import time
-from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional
@@ -32,6 +31,7 @@ from .backtest import run_backtest
 from .config import AppConfig, BotConfig
 from .data import fetch_history, make_exchange, timeframe_ms, with_retry
 from .exams import EXAMS, grade
+from .limits import RateLimiter
 from .position import open_pnl_pct
 from .storage import Storage
 
@@ -428,26 +428,6 @@ class SubscribeIn(BaseModel):
 class PrefsIn(BaseModel):
     bots: list[str] = Field(min_length=1, max_length=20)
     events: str = "all"
-
-
-class RateLimiter:
-    """Sliding window per key (client IP), in memory."""
-
-    def __init__(self, max_hits: int, window_seconds: float):
-        self.max_hits, self.window = max_hits, window_seconds
-        self.hits: dict = defaultdict(deque)
-        self.lock = threading.Lock()
-
-    def hit(self, key: str) -> bool:
-        now = time.monotonic()
-        with self.lock:
-            q = self.hits[key]
-            while q and now - q[0] > self.window:
-                q.popleft()
-            if len(q) >= self.max_hits:
-                return False
-            q.append(now)
-            return True
 
 
 def now_iso() -> str:

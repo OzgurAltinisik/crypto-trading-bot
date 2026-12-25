@@ -1,3 +1,6 @@
+import importlib
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -19,6 +22,11 @@ def candles(closes, start="2025-01-01", freq="1h", spread=0.5):
         "open": o, "high": np.maximum(o, c) + spread, "low": np.minimum(o, c) - spread,
         "close": c, "volume": 1.0,
     })
+
+
+def test_the_exchange_client_uses_pythons_own_json():
+    client = importlib.import_module("ccxt.base.exchange")
+    assert client.json_parser is json              # not orjson, see cryptobot/__init__.py
 
 
 # --- indicators ---

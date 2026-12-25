@@ -1,0 +1,48 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt -r research/ai_long/requirements.txt
+      - run: python -m pytest
+
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+
+  docker:
+    # the image a server would run: does it build, start and serve the website?
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t cryptobot .
+      - run: docker run -d --name web -p 8000:8000 cryptobot python -m cryptobot serve --host 0.0.0.0
+      - run: curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8000/api/health
+      - run: curl -fsS http://localhost:8000/ | grep -q 'id="root"'
+      - if: failure()
+        run: docker logs web

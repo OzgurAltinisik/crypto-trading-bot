@@ -29,6 +29,7 @@ import requests
 
 from . import alerts
 from .config import AppConfig
+from .limits import RateLimiter
 from .notifier import TelegramNotifier
 from .position import open_pnl_pct
 from .storage import Storage
@@ -48,6 +49,7 @@ COMMANDS = [
 ]
 ALIASES = {"start": "yardim", "help": "yardim", "status": "durum", "positions": "pozisyonlar", "trades": "islemler",
            "subscribe": "abone", "unsubscribe": "iptal", "stop": "iptal"}
+PER_MINUTE = 12          # commands one chat may send; /durum asks the exchange for prices every time
 ALL_WORDS = {"hepsi", "tumu", "tümü", "tum", "tüm", "all"}
 ENTRY_WORDS = {"alim", "alım", "giris", "giriş", "entry"}
 
@@ -102,6 +104,8 @@ class TelegramCommands:
         self.public = public
         self.prices = prices or self._fetch_prices
         self.bots = [b for b in config.bots if b.enabled]
+        self._limit = RateLimiter(PER_MINUTE, 60)
+        self._told = RateLimiter(1, 60)
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._exchange = None
@@ -309,6 +313,11 @@ class TelegramCommands:
         if not cmd:
             return None
         chat_id = str(msg["chat"]["id"])
+        if not self._limit.hit(chat_id):
+            log.debug("Chat over the limit of %d commands a minute", PER_MINUTE)
+            if not self._told.hit(chat_id):
+                return None                    # said once, then silence
+            return chat_id, "Çok hızlı gidiyorsun. Bir dakika sonra tekrar dene."
         if not self.public and chat_id not in self.allowed:
             return chat_id, (
                 "Bu botu kullanma iznin yok.\n"
