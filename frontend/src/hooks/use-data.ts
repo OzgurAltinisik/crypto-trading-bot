@@ -1,6 +1,6 @@
 import React from "react"
 
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, type Backtest, type Metrics } from "@/lib/api"
 
 /** Fetch `path` now and every `everyMs` (paused while the tab is hidden). */
 export function usePoll<T>(path: string | null, everyMs: number) {
@@ -39,6 +39,23 @@ export function usePoll<T>(path: string | null, everyMs: number) {
   }, [path, everyMs])
 
   return { data, error, loading }
+}
+
+/** Backtest results of all bots, for their cards. One that fails is simply missing. */
+export function useBacktestMetrics(ids: string[]) {
+  const [all, setAll] = React.useState<Record<string, Metrics>>({})
+  const key = ids.join(" ")
+  React.useEffect(() => {
+    let alive = true
+    for (const id of key ? key.split(" ") : [])
+      api<Backtest>(`/api/bots/${encodeURIComponent(id)}/backtest`)
+        .then((b) => alive && setAll((a) => ({ ...a, [id]: b.metrics })))
+        .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [key])
+  return all
 }
 
 /** "dark" | "light", following the OS setting. */

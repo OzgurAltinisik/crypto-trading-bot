@@ -6,7 +6,8 @@ from cryptobot.limits import RateLimiter
 from cryptobot.notifier import TelegramNotifier
 from cryptobot.position import Position
 from cryptobot.storage import Storage
-from cryptobot.telegram_bot import PER_MINUTE, TelegramCommands, parse_command
+from cryptobot import alerts
+from cryptobot.telegram_bot import ALIASES, COMMANDS, PER_MINUTE, TelegramCommands, parse_command
 
 
 @pytest.fixture
@@ -27,8 +28,8 @@ def bot_env(tmp_path):
     return cmds, storage
 
 
-def msg(text, chat=111):
-    return {"update_id": 1, "message": {"chat": {"id": chat}, "text": text}}
+def msg(text, chat=111, app="tr"):
+    return {"update_id": 1, "message": {"chat": {"id": chat}, "from": {"id": chat, "language_code": app}, "text": text}}
 
 
 def test_parse_command():
@@ -90,3 +91,72 @@ def test_status_positions_trades(bot_env):
     assert "panel.example.com" in cmds.respond("panel")
     assert "/durum" in cmds.respond("yardim")
     assert "tanımıyorum" in cmds.respond("xyz")
+
+
+# ------------------------------------------------------------------ languages
+TURKISH = set("çğıöşüÇĞİÖŞÜ")
+
+
+@pytest.fixture
+def public(bot_env):
+    cmds, storage = bot_env
+    cmds.public = True
+    return (lambda text, chat=1, app="en": cmds.handle_update(msg(text, chat, app))[1]), storage
+
+
+def test_every_command_exists_in_both_languages():
+    assert len(COMMANDS["tr"]) == len(COMMANDS["en"])
+    pairs = {"status": "durum", "subscribe": "abone", "unsubscribe": "iptal", "subscriptions": "aboneliklerim", "positions": "pozisyonlar",
+             "trades": "islemler", "bots": "botlar", "site": "panel", "lang": "dil", "help": "yardim"}
+    assert {k: v for k, v in ALIASES.items() if k not in ("start", "stop")} == pairs
+    for lang in COMMANDS:                                        # what Telegram accepts as a command
+        assert all(c.isascii() and c.islower() and len(d) <= 256 for c, d in COMMANDS[lang])
+
+
+def test_the_app_decides_until_the_chat_chooses(public):
+    ask, storage = public
+    storage.heartbeat()
+    assert "Engine" in ask("/status") and "Motor" in ask("/durum", 2, "tr") and "Engine" in ask("/durum", 3, "de")
+    assert "Engine" in ask("/status", 4, None)
+    assert storage.chat_lang("1") is None                        # looking around leaves nothing behind
+    assert "Türkçe" in ask("/lang tr") and "Motor" in ask("/status")
+    assert "English" in ask("/dil en", 2, "tr") and "Engine" in ask("/durum", 2, "tr")
+    assert "/dil tr" in ask("/lang") and "/lang en" in ask("/lang klingon")
+    ask("/unsubscribe", 2)
+    assert storage.chat_lang("2") is None                        # no subscription, but the choice is forgotten as well
+
+
+def test_no_turkish_in_the_english_answers(public):
+    ask, storage = public
+    storage.heartbeat()
+    pos = Position(entry_time="2026-11-01T00:00:00+00:00", entry_price=100_000.0, stop=95_000.0, initial_stop=95_000.0, qty=0.05)
+    storage.save_state("btc", 10_000, pos, None)
+    texts = [ask(c, chat) for chat, c in enumerate((
+        "/status", "/status btc", "/status doge", "/positions", "/positions eth", "/positions doge", "/trades", "/bots", "/site", "/xyz", "/subscribe",
+        "/unsubscribe", "/subscriptions", "/subscribe btc", "/unsubscribe"), 10)]
+    texts += [ask("/subscribe all entry"), ask("/subscriptions"), ask("/unsubscribe doge"), ask("/unsubscribe eth"), ask("/unsubscribe")]
+    storage.save_trade(bot_id="btc", symbol="BTC/USDT", entry_time="a", entry_price=1, exit_time="2026-11-05T00:00:00", exit_price=1, initial_stop=1,
+                       pnl_pct=4.2, pnl_usd=120, reason="SELL SIGNAL", balance_after=1)
+    texts.append(ask("/trades", 50))
+    texts.append(ask("/help", 51).replace("Türkçe", ""))         # the way back to Turkish names itself
+    assert [x for x in texts if TURKISH & set(x)] == []
+    assert "lang=en" in ask("/site", 52)
+
+
+def test_alerts_come_in_the_language_of_the_subscriber(public):
+    ask, storage = public
+    storage.upsert_subscriber("telegram", "7", "old", ["btc"], "all", confirmed=True)       # subscribed before there was a choice
+    assert "Motor" in ask("/status", 7, "en")
+    ask("/subscribe btc", 8)
+    ask("/abone btc", 9, "tr")
+    alerts.queue_trade_alerts(storage, "entry", "btc", "BTC/USDT", "4h", "t1", entry_price=100_000.0, stop=95_000.0, notes={"tr": ["not"], "en": ["note"]})
+    alerts.queue_trade_alerts(storage, "exit", "btc", "BTC/USDT", "4h", "t2", entry_price=100_000.0, exit_price=95_000.0, pnl_pct=-5.2, reason="STOP-LOSS")
+    with storage._conn() as c:
+        sent = {}
+        for r in c.execute("SELECT address, body_text FROM outbox ORDER BY id"):
+            sent.setdefault(r["address"], []).append(r["body_text"])
+    assert sent["7"] == sent["9"] and "işleme girdi" in sent["7"][0] and "\nnot\n" in sent["7"][0] and "kapattı" in sent["7"][1]
+    assert "entered a trade" in sent["8"][0] and "\nnote\n" in sent["8"][0] and "Stop loss" in sent["8"][1]
+    assert not TURKISH & set("".join(sent["8"]))
+    ask("/unsubscribe", 8)
+    assert storage.chat_lang("8") is None                        # leaving deletes everything we know about the chat

@@ -5,6 +5,7 @@ import { Frame, SectionTitle } from "@/components/frame"
 import { chartTheme } from "@/components/price-chart"
 import type { Backtest } from "@/lib/api"
 import { cssVar, num, pct, pct0, tone } from "@/lib/format"
+import { t } from "@/lib/text"
 import { cn } from "@/lib/utils"
 
 function EquityChart({ bt, scheme }: { bt: Backtest; scheme: string }) {
@@ -44,39 +45,39 @@ export function BacktestPanel({ bt, error, scheme }: { bt: Backtest | null; erro
     <Frame innerClassName="p-4 sm:p-5" id="backtest">
       <SectionTitle
         eyebrow={m ? "backtest · " + m.period : "backtest"}
-        title="Geçmişte nasıl performans gösterdi?"
+        title={t.backtest.title}
         right={
           <div className="flex items-center gap-4 text-[12px] text-muted">
             <span className="inline-flex items-center gap-1.5">
               <i className="inline-block h-0.5 w-4 bg-ink" />
-              Strateji
+              {t.backtest.strategy}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <i className="inline-block h-0.5 w-4 bg-faint" />
-              Al ve tut
+              {t.backtest.hold}
             </span>
           </div>
         }
       />
       {error ? (
-        <p className="text-sm text-down">Backtest yüklenemedi: {error.message}</p>
+        <p className="text-sm text-down">{t.backtest.failed}{error.message}</p>
       ) : !bt || !m ? (
-        <div className="grid h-[330px] place-items-center text-sm text-muted">Hesaplanıyor…</div>
+        <div className="grid h-[330px] place-items-center text-sm text-muted">{t.computing}</div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            <Metric label="Getiri" value={pct(m.total_return_pct, 1)} sub={"Al-tut " + pct(m.buy_hold_return_pct, 1)} className={tone(m.total_return_pct)} />
-            <Metric label="Max düşüş" value={pct(m.max_drawdown_pct, 1)} sub={"Al-tut " + pct(m.buy_hold_max_drawdown_pct, 1)} className="text-down" />
-            <Metric label="Yıllık" value={pct(m.cagr_pct, 1)} sub="Bileşik getiri" className={tone(m.cagr_pct)} />
-            <Metric label="İşlem" value={String(m.trades)} sub={"Kazanma " + pct0(m.win_rate_pct)} />
+            <Metric label={t.backtest.total} value={pct(m.total_return_pct, 1)} sub={t.backtest.holdShort(pct(m.buy_hold_return_pct, 1))} className={tone(m.total_return_pct)} />
+            <Metric label={t.backtest.fall} value={pct(m.max_drawdown_pct, 1)} sub={t.backtest.holdShort(pct(m.buy_hold_max_drawdown_pct, 1))} className="text-down" />
+            <Metric label={t.backtest.yearly} value={pct(m.cagr_pct, 1)} sub={t.backtest.compound} className={tone(m.cagr_pct)} />
+            <Metric label={t.backtest.trades} value={String(m.trades)} sub={t.backtest.wins(pct0(m.win_rate_pct))} />
             <Metric label="Profit factor" value={num(m.profit_factor)} sub={"Sharpe " + num(m.sharpe)} />
-            <Metric label="Ort. pozisyon" value={pct0(m.avg_position_pct)} sub={"Piyasada " + pct0(m.exposure_pct)} />
+            <Metric label={t.backtest.size} value={pct0(m.avg_position_pct)} sub={t.backtest.exposure(pct0(m.exposure_pct))} />
           </div>
           <div className="mt-4">
             <EquityChart bt={bt} scheme={scheme} />
           </div>
           <p className="mt-3 text-[12px] text-muted">
-            Aynı strateji ve aynı risk ayarıyla geçmiş veride. Komisyon dahil, kayma hariç. Geçmiş performans gelecek için garanti değildir.
+            {t.backtest.note}
           </p>
         </>
       )}

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# One-time setup of a fresh Ubuntu 24.04 server (Hetzner CX22 or similar).
+# One-time setup of a fresh Ubuntu 24.04 server (Hetzner, or Oracle's free one: docs/ORACLE.md).
 #
 #   ssh root@SERVER_IP
 #   curl -fsSLO https://raw.githubusercontent.com/OzgurAltinisik/crypto-trading-bot/main/deploy/setup-server.sh
 #   less setup-server.sh            # read it first
 #   bash setup-server.sh
 #
-# Installs Docker (official apt repo), enables the firewall (SSH, 80, 443),
+# Installs Docker (official apt repo), enables the firewall (SSH, 80, 443; on Oracle its own rules stay),
 # adds 2 GB swap, clones the repo to /opt/cryptobot, creates .env and a daily
 # database backup. Safe to run again.
 set -euo pipefail
@@ -14,6 +14,8 @@ set -euo pipefail
 REPO_URL="${REPO_URL:-https://github.com/OzgurAltinisik/crypto-trading-bot.git}"
 BRANCH="${BRANCH:-main}"
 APP_DIR="${APP_DIR:-/opt/cryptobot}"
+ORACLE=""
+if grep -qi oraclecloud /sys/class/dmi/id/chassis_asset_tag 2>/dev/null; then ORACLE=1; fi
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "root olarak çalıştır: sudo bash $0" >&2
@@ -24,7 +26,7 @@ echo "==> Sistem güncelleniyor"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get upgrade -yq
-apt-get install -yq ca-certificates curl git ufw unattended-upgrades sqlite3
+apt-get install -yq ca-certificates curl git unattended-upgrades sqlite3
 
 echo "==> Docker kuruluyor"
 if ! command -v docker >/dev/null; then
@@ -38,12 +40,18 @@ if ! command -v docker >/dev/null; then
 fi
 systemctl enable --now docker
 
-echo "==> Güvenlik duvarı: SSH, 80, 443"
-ufw allow OpenSSH
-ufw allow 80/tcp
-ufw allow 443/tcp
-ufw allow 443/udp
-ufw --force enable
+if [ -n "$ORACLE" ]; then
+  # Oracle advises against ufw on its Ubuntu images: the machine may not boot again. Its own rules already let in SSH only.
+  echo "==> Güvenlik duvarı: Oracle'ın kendi kuralları kalıyor (yalnız SSH açık)"
+else
+  echo "==> Güvenlik duvarı: SSH, 80, 443"
+  apt-get install -yq ufw
+  ufw allow OpenSSH
+  ufw allow 80/tcp
+  ufw allow 443/tcp
+  ufw allow 443/udp
+  ufw --force enable
+fi
 
 echo "==> Swap (küçük sunucuda arayüz derlemesi için)"
 if ! swapon --show | grep -q .; then
@@ -80,13 +88,17 @@ cat <<EOF
 Kurulum tamam. Kalan adımlar:
 
   1. nano $APP_DIR/.env
-       DOMAIN=$IP.sslip.io                  (ya da kendi domainin)
-       PUBLIC_URL=https://<DOMAIN>
-       SMTP_* ve MAIL_FROM                  (e-posta bildirimleri, docs/KURULUM.md)
        TELEGRAM_TOKEN=...  TELEGRAM_BOT_USERNAME=...
 
-  2. cd $APP_DIR && docker compose up -d --build
+       Site Vercel'deyse (docs/ORACLE.md):
+         SITE_URL=...  SITE_KEY=...
+         COMPOSE_FILE=docker-compose.vercel.yml
 
-  3. Site: https://<DOMAIN>
+       Site bu sunucudaysa (docs/KURULUM.md):
+         DOMAIN=$IP.sslip.io                  (ya da kendi domainin)
+         PUBLIC_URL=https://<DOMAIN>
+         SMTP_* ve MAIL_FROM                  (e-posta bildirimleri)
+
+  2. cd $APP_DIR && docker compose up -d --build
 
 EOF

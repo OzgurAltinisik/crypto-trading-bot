@@ -10,7 +10,12 @@
     /aboneliklerim         current subscriptions
     /botlar                bot list
     /panel                 link to the web dashboard
+    /dil en | /lang en     answers and alerts in English (or tr)
     /yardim                this list
+
+Every command also has an English name (/status, /subscribe btc, ...). A chat is answered in the language it chose with
+/lang; without a choice subscribers from before that get Turkish, and everybody else gets the language of their
+Telegram app: Turkish for Turkish, English for all others.
 
 TELEGRAM_PUBLIC=1 (default): anyone may use the bot. TELEGRAM_PUBLIC=0: only
 chats in TELEGRAM_CHAT_ID / TELEGRAM_ALLOWED_CHATS; anyone else is told their
@@ -36,19 +41,35 @@ from .storage import Storage
 
 log = logging.getLogger(__name__)
 
-COMMANDS = [
-    ("durum", "Botların durumu: /durum ya da /durum btc"),
-    ("abone", "Bildirim al: /abone btc, /abone ai, /abone hepsi alim"),
-    ("iptal", "Bildirimi durdur: /iptal btc, /iptal"),
-    ("aboneliklerim", "Aboneliklerin"),
-    ("pozisyonlar", "Açık pozisyonlar"),
-    ("islemler", "Son kapanan işlemler"),
-    ("botlar", "Bot listesi"),
-    ("panel", "Web panelinin linki"),
-    ("yardim", "Komut listesi"),
-]
-ALIASES = {"start": "yardim", "help": "yardim", "status": "durum", "positions": "pozisyonlar", "trades": "islemler",
-           "subscribe": "abone", "unsubscribe": "iptal", "stop": "iptal"}
+COMMANDS = {
+    "tr": [
+        ("durum", "Botların durumu: /durum ya da /durum btc"),
+        ("abone", "Bildirim al: /abone btc, /abone ai, /abone hepsi alim"),
+        ("iptal", "Bildirimi durdur: /iptal btc, /iptal"),
+        ("aboneliklerim", "Aboneliklerin"),
+        ("pozisyonlar", "Açık pozisyonlar"),
+        ("islemler", "Son kapanan işlemler"),
+        ("botlar", "Bot listesi"),
+        ("panel", "Web panelinin linki"),
+        ("dil", "Dili değiştir: /dil en, /dil tr"),
+        ("yardim", "Komut listesi"),
+    ],
+    "en": [
+        ("status", "What the bots are doing: /status or /status btc"),
+        ("subscribe", "Get alerts: /subscribe btc, /subscribe ai, /subscribe all entry"),
+        ("unsubscribe", "Stop alerts: /unsubscribe btc, /unsubscribe"),
+        ("subscriptions", "Your subscriptions"),
+        ("positions", "Open positions"),
+        ("trades", "Latest closed trades"),
+        ("bots", "List of bots"),
+        ("site", "Link to the website"),
+        ("lang", "Change the language: /lang en, /lang tr"),
+        ("help", "List of commands"),
+    ],
+}
+# both lists are in the same order: the English names lead to the Turkish ones, which the code uses
+ALIASES = {en: tr for (en, _), (tr, _) in zip(COMMANDS["en"], COMMANDS["tr"])} | {"start": "yardim", "stop": "iptal"}
+LANGS = {"tr": "tr", "turkish": "tr", "türkçe": "tr", "turkce": "tr", "en": "en", "english": "en", "ingilizce": "en"}
 PER_MINUTE = 12          # commands one chat may send; /durum asks the exchange for prices every time
 ALL_WORDS = {"hepsi", "tumu", "tümü", "tum", "tüm", "all"}
 ENTRY_WORDS = {"alim", "alım", "giris", "giriş", "entry"}
@@ -60,15 +81,18 @@ def fmt_price(p: Optional[float]) -> str:
     return f"${p:,.2f}" if p >= 100 else f"${p:,.4f}"
 
 
-def ago_tr(iso: Optional[str]) -> str:
+def say(lang: str) -> Callable[[str, str], str]:
+    """Picks one of two texts: say("en")("Merhaba", "Hello")."""
+    return lambda tr, en: tr if lang == "tr" else en
+
+
+def ago(iso: Optional[str], lang: str = "tr") -> str:
+    t = say(lang)
     if not iso:
-        return "henüz yok"
+        return t("henüz yok", "none yet")
     secs = max(0, (datetime.now(timezone.utc) - datetime.fromisoformat(iso)).total_seconds())
-    if secs < 3600:
-        return f"{int(secs // 60)} dk önce"
-    if secs < 86400:
-        return f"{int(secs // 3600)} saat önce"
-    return f"{int(secs // 86400)} gün önce"
+    n, tr, en = (int(secs // 60), "dk", "min") if secs < 3600 else (int(secs // 3600), "saat", "hour") if secs < 86400 else (int(secs // 86400), "gün", "day")
+    return t(f"{n} {tr} önce", f"{n} {en}{'s' if n != 1 and en != 'min' else ''} ago")
 
 
 def parse_command(text: str) -> Optional[str]:
@@ -114,39 +138,64 @@ class TelegramCommands:
     def from_env(cls, config: AppConfig, storage: Storage, notifier: TelegramNotifier) -> "TelegramCommands":
         allowed = {os.getenv("TELEGRAM_CHAT_ID", "")}
         allowed |= set(os.getenv("TELEGRAM_ALLOWED_CHATS", "").split(","))
-        return cls(os.getenv("TELEGRAM_TOKEN", ""), config, storage, notifier, allowed, os.getenv("PUBLIC_URL"),
+        return cls(os.getenv("TELEGRAM_TOKEN", ""), config, storage, notifier, allowed, alerts.site_url(),
                    public=os.getenv("TELEGRAM_PUBLIC", "1") != "0")
 
     # ---------------- answers (pure, testable) ----------------
-    def respond(self, cmd: str, args: Optional[list[str]] = None, chat_id: str = "") -> str:
-        args = args or []
+    def lang(self, chat_id: str, app: Optional[str] = None) -> str:
+        """`app`: the language of the person's Telegram app, which Telegram sends along with a message."""
+        chosen = self.storage.chat_lang(chat_id)
+        if chosen:
+            return chosen
+        if self.storage.get_subscriber("telegram", chat_id):
+            return "tr"                    # subscribed before there was a choice
+        return "tr" if (app or "").lower().split("-")[0] == "tr" else "en"
+
+    def respond(self, cmd: str, args: Optional[list[str]] = None, chat_id: str = "", lang: str = "tr") -> str:
+        args, t = args or [], say(lang)
         if cmd == "yardim":
             return "\n".join(
-                ["<b>Kripto Sinyal botu</b>", "Botlar işleme girince/çıkınca sana haber verebilirim.", ""]
-                + [f"/{c} — {d}" for c, d in COMMANDS]
-                + ["", "<i>Paper trading — yatırım tavsiyesi değildir.</i>"]
+                [t("<b>Kripto Sinyal botu</b>", "<b>Kripto Sinyal bot</b>"),
+                 t("Botlar işleme girince/çıkınca sana haber verebilirim.", "I can tell you when a bot enters or leaves a trade."), ""]
+                + [f"/{c} — {d}" for c, d in COMMANDS[lang]]
+                + ["", t("🇬🇧 English: /lang en", "🇹🇷 Türkçe: /lang tr"),
+                   t("<i>Paper trading — yatırım tavsiyesi değildir.</i>", "<i>Paper trading, not investment advice.</i>")]
             )
+        if cmd == "dil":
+            return self._set_lang(chat_id, args, lang)
         if cmd == "abone":
-            return self._subscribe(chat_id, args)
+            return self._subscribe(chat_id, args, lang)
         if cmd == "iptal":
-            return self._unsubscribe(chat_id, args)
+            return self._unsubscribe(chat_id, args, lang)
         if cmd == "aboneliklerim":
-            return self._my_subscriptions(chat_id)
+            return self._my_subscriptions(chat_id, lang)
         if cmd == "botlar":
-            return "\n".join(["<b>Botlar</b>"] + [
+            return "\n".join([t("<b>Botlar</b>", "<b>Bots</b>")] + [
                 f"• <b>{html.escape(b.label)}</b> — {html.escape(b.symbol)} {b.timeframe} · <code>{html.escape(b.id)}</code>"
                 for b in self.bots
-            ] + ["", "Abone olmak için: /abone btc (ya da bot kodu)"])
+            ] + ["", t("Abone olmak için: /abone btc (ya da bot kodu)", "To subscribe: /subscribe btc (or the bot's code)")])
         if cmd in ("durum", "pozisyonlar"):
             bots = self._select(args)
             if bots is None:
-                return f"Bu coin için bot yok. Botlar: {self._words()}\nÖrnek: /{cmd} btc ya da /{cmd}"
-            return self._status(bots) if cmd == "durum" else self._positions(bots)
+                name = cmd if lang == "tr" else {"durum": "status", "pozisyonlar": "positions"}[cmd]
+                return t(f"Bu coin için bot yok. Botlar: {self._words()}\nÖrnek: /{name} btc ya da /{name}",
+                         f"There is no bot for this coin. Bots: {self._words()}\nExample: /{name} btc or /{name}")
+            return self._status(bots, lang) if cmd == "durum" else self._positions(bots, lang)
         if cmd == "islemler":
-            return self._trades()
+            return self._trades(lang=lang)
         if cmd == "panel":
-            return f'<a href="{html.escape(self.public_url)}">Paneli aç</a>' if self.public_url else "Panel adresi (PUBLIC_URL) ayarlanmamış."
-        return "Bu komutu tanımıyorum. /yardim yaz."
+            if not self.public_url:
+                return t("Panel adresi (PUBLIC_URL) ayarlanmamış.", "The address of the website (PUBLIC_URL) is not set.")
+            return f'<a href="{html.escape(self.public_url + t("", "/?lang=en"))}">{t("Paneli aç", "Open the website")}</a>'
+        return t("Bu komutu tanımıyorum. /yardim yaz.", "I don't know this command. Write /help.")
+
+    def _set_lang(self, chat_id: str, args: list[str], lang: str) -> str:
+        new = LANGS.get(args[0]) if args else None
+        if not new:
+            return "Türkçe: /dil tr\nEnglish: /lang en"
+        self.storage.set_chat_lang(chat_id, new)
+        return say(new)("🇹🇷 Tamam, cevaplar ve bildirimler artık Türkçe. Komutlar: /yardim",
+                        "🇬🇧 Done, answers and alerts are in English from now on. Commands: /help")
 
     # ---------------- subscriptions ----------------
     @staticmethod
@@ -195,10 +244,11 @@ class TelegramCommands:
         by_id = {b.id: b for b in self.bots}
         return ", ".join(f"{by_id[i].label} ({by_id[i].timeframe})" for i in ids if i in by_id) or "—"
 
-    def _subscribe(self, chat_id: str, args: list[str]) -> str:
-        ids = self._resolve(args)
+    def _subscribe(self, chat_id: str, args: list[str], lang: str) -> str:
+        t, ids = say(lang), self._resolve(args)
         if ids is None:
-            return f"Hangi bot? Örnek: /abone btc · /abone hepsi · /abone eth alim\nBotlar: {self._words()}"
+            return t(f"Hangi bot? Örnek: /abone btc · /abone hepsi · /abone eth alim\nBotlar: {self._words()}",
+                     f"Which bot? For example: /subscribe btc · /subscribe all · /subscribe eth entry\nBots: {self._words()}")
         existing = self.storage.get_subscriber("telegram", chat_id)
         bots = list(dict.fromkeys((existing["bots"] if existing else []) + ids))
         if any(a in ENTRY_WORDS for a in args):
@@ -206,32 +256,39 @@ class TelegramCommands:
         else:
             events = existing["events"] if existing else "all"
         self.storage.upsert_subscriber("telegram", chat_id, alerts.new_token(), bots, events, confirmed=True)
-        return (f"✅ Abone oldun: <b>{html.escape(self._names(bots))}</b>\n"
-                f"Bildirim: {alerts.EVENTS[events]}\n\n"
-                "Değiştirmek için /abone eth alim, durdurmak için /iptal btc ya da /iptal")
+        self.storage.set_chat_lang(chat_id, lang)              # the alerts come in the language of this answer
+        names = html.escape(self._names(bots))
+        return t(f"✅ Abone oldun: <b>{names}</b>\nBildirim: {alerts.EVENTS[events]}\n\n"
+                 "Değiştirmek için /abone eth alim, durdurmak için /iptal btc ya da /iptal",
+                 f"✅ Subscribed: <b>{names}</b>\nAlerts: {alerts.EVENTS_EN[events]}\n\n"
+                 "To change it: /subscribe eth entry. To stop: /unsubscribe btc or /unsubscribe")
 
-    def _unsubscribe(self, chat_id: str, args: list[str]) -> str:
-        existing = self.storage.get_subscriber("telegram", chat_id)
+    def _unsubscribe(self, chat_id: str, args: list[str], lang: str) -> str:
+        t, existing = say(lang), self.storage.get_subscriber("telegram", chat_id)
         if not existing:
-            return "Zaten bir aboneliğin yok."
+            self.storage.forget_chat_lang(chat_id)             # nothing about this chat stays behind
+            return t("Zaten bir aboneliğin yok.", "You have no subscription.")
         ids = self._resolve(args) if args else [b.id for b in self.bots]
         if ids is None:
-            return "Hangi bot? Örnek: /iptal btc · tümü için sadece /iptal"
+            return t("Hangi bot? Örnek: /iptal btc · tümü için sadece /iptal", "Which bot? For example: /unsubscribe btc · for all of them just /unsubscribe")
         left = [i for i in existing["bots"] if i not in ids]
         if not left:
             self.storage.delete_subscriber(existing["token"])
-            return "🔕 Tüm bildirimler durduruldu. Tekrar başlamak için /abone btc"
+            return t("🔕 Tüm bildirimler durduruldu. Tekrar başlamak için /abone btc", "🔕 All alerts are off. To start again: /subscribe btc")
         self.storage.update_subscriber(existing["token"], bots=left)
-        return f"🔕 Durduruldu. Kalan abonelikler: <b>{html.escape(self._names(left))}</b>"
+        names = html.escape(self._names(left))
+        return t(f"🔕 Durduruldu. Kalan abonelikler: <b>{names}</b>", f"🔕 Stopped. Still subscribed: <b>{names}</b>")
 
-    def _my_subscriptions(self, chat_id: str) -> str:
-        sub = self.storage.get_subscriber("telegram", chat_id)
+    def _my_subscriptions(self, chat_id: str, lang: str) -> str:
+        t, sub = say(lang), self.storage.get_subscriber("telegram", chat_id)
         if not sub:
-            return "Henüz abone değilsin. Örnek: /abone btc"
-        return (f"<b>Aboneliklerin</b>\n{html.escape(self._names(sub['bots']))}\n"
-                f"Bildirim: {alerts.EVENTS.get(sub['events'], sub['events'])}")
+            return t("Henüz abone değilsin. Örnek: /abone btc", "You are not subscribed yet. For example: /subscribe btc")
+        names, kind = html.escape(self._names(sub["bots"])), sub["events"]
+        return t(f"<b>Aboneliklerin</b>\n{names}\nBildirim: {alerts.EVENTS.get(kind, kind)}\nDil: Türkçe (/dil en)",
+                 f"<b>Your subscriptions</b>\n{names}\nAlerts: {alerts.EVENTS_EN.get(kind, kind)}\nLanguage: English (/lang tr)")
 
-    def _status(self, bots=None) -> str:
+    def _status(self, bots=None, lang: str = "tr") -> str:
+        t = say(lang)
         bots = bots if bots is not None else self.bots
         states = self.storage.all_states()
         activity = self.storage.last_activity()
@@ -239,9 +296,9 @@ class TelegramCommands:
         hb = self.storage.last_heartbeat()
         if hb:
             age = (datetime.now(timezone.utc) - datetime.fromisoformat(hb)).total_seconds()
-            engine = "🟢 Motor çalışıyor" if age < 180 else f"🔴 Motor {int(age // 60)} dk'dır sessiz"
+            engine = t("🟢 Motor çalışıyor", "🟢 Engine running") if age < 180 else t(f"🔴 Motor {int(age // 60)} dk'dır sessiz", f"🔴 Engine silent for {int(age // 60)} min")
         else:
-            engine = "🔴 Motor henüz çalışmadı"
+            engine = t("🔴 Motor henüz çalışmadı", "🔴 The engine has not run yet")
         lines = [f"<b>{engine}</b>", ""]
         for b in bots:
             st = states.get(b.id, {})
@@ -249,43 +306,46 @@ class TelegramCommands:
             price = prices.get(b.symbol)
             bal = st.get("balance", b.initial_balance)
             ret = (bal / b.initial_balance - 1) * 100
-            state = ("Short pozisyonda" if pos.get("side") == "short" else "Pozisyonda") if pos else "Beklemede"
+            state = (t("Short pozisyonda", "In a short") if pos.get("side") == "short" else t("Pozisyonda", "In a trade")) if pos else t("Beklemede", "Waiting")
             if pos and price:
                 state += f" ({open_pnl_pct(pos, price, b.fee):+.2f}%)"
             lines.append(f"<b>{self._title(b)}</b> {b.timeframe} · {fmt_price(price)}")
-            lines.append(f"   {state} · bakiye ${bal:,.0f} ({ret:+.1f}%)")
+            lines.append(f"   {state} · {t('bakiye', 'balance')} ${bal:,.0f} ({ret:+.1f}%)")
             last = max(filter(None, [pos["entry_time"] if pos else None, activity.get(b.id, {}).get("last_exit")]), default=None)
-            lines.append(f"   Son işlem: {ago_tr(last)}")
+            lines.append(f"   {t('Son işlem', 'Last trade')}: {ago(last, lang)}")
         if len(bots) < len(self.bots):
-            lines += ["", "Bildirim almak için: /abone " + self._coin(bots[0]).lower()]
+            lines += ["", t("Bildirim almak için: /abone ", "To get alerts: /subscribe ") + self._coin(bots[0]).lower()]
         return "\n".join(lines)
 
-    def _positions(self, bots=None) -> str:
+    def _positions(self, bots=None, lang: str = "tr") -> str:
+        t = say(lang)
         bots = bots if bots is not None else self.bots
         states = self.storage.all_states()
         open_bots = [(b, states[b.id]["position"]) for b in bots if states.get(b.id, {}).get("position")]
         if not open_bots:
-            return "Açık pozisyon yok. Bot sinyal bekliyor." if len(bots) == 1 else "Açık pozisyon yok. Botlar sinyal bekliyor."
+            return (t("Açık pozisyon yok. Bot sinyal bekliyor.", "No open position. The bot is waiting for a signal.") if len(bots) == 1
+                    else t("Açık pozisyon yok. Botlar sinyal bekliyor.", "No open positions. The bots are waiting for a signal."))
         prices = self.prices(sorted({b.symbol for b, _ in open_bots}))
-        lines = ["<b>Açık pozisyonlar</b>"]
+        lines = [t("<b>Açık pozisyonlar</b>", "<b>Open positions</b>")]
         for b, p in open_bots:
             price = prices.get(b.symbol)
             pnl = f"{open_pnl_pct(p, price, b.fee):+.2f}%" if price else "—"
             lines += [
                 "",
-                f"<b>{self._title(b)}</b> {b.timeframe} · {(p.get('side') or 'long').upper()} · K/Z <b>{pnl}</b>",
-                f"   Giriş {fmt_price(p['entry_price'])} · şimdi {fmt_price(price)}",
-                f"   Stop {fmt_price(p['stop'])}" + (f" · hedef {fmt_price(p['take_profit'])}" if p.get("take_profit") else ""),
-                f"   Açılış {p['entry_time'][:16].replace('T', ' ')} UTC",
+                f"<b>{self._title(b)}</b> {b.timeframe} · {(p.get('side') or 'long').upper()} · {t('K/Z', 'P/L')} <b>{pnl}</b>",
+                f"   {t('Giriş', 'Entry')} {fmt_price(p['entry_price'])} · {t('şimdi', 'now')} {fmt_price(price)}",
+                f"   Stop {fmt_price(p['stop'])}" + (f" · {t('hedef', 'target')} {fmt_price(p['take_profit'])}" if p.get("take_profit") else ""),
+                f"   {t('Açılış', 'Opened')} {p['entry_time'][:16].replace('T', ' ')} UTC",
             ]
         return "\n".join(lines)
 
-    def _trades(self, n: int = 5) -> str:
+    def _trades(self, n: int = 5, lang: str = "tr") -> str:
+        say_ = say(lang)
         ids = {b.id for b in self.bots}
         rows = [t for t in self.storage.trades(limit=50) if t["bot_id"] in ids][:n]
         if not rows:
-            return "Henüz kapanmış işlem yok."
-        lines = [f"<b>Son {len(rows)} işlem</b>"]
+            return say_("Henüz kapanmış işlem yok.", "No trade has closed yet.")
+        lines = [say_(f"<b>Son {len(rows)} işlem</b>", f"<b>Latest closed trades ({len(rows)})</b>")]
         for t in rows:
             emoji = "✅" if t["pnl_pct"] > 0 else "🔴"
             lines.append(f"{emoji} {html.escape(t['symbol'])} {t['pnl_pct']:+.2f}% (${t['pnl_usd']:+,.0f}) · {t['exit_time'][:10]}")
@@ -313,18 +373,18 @@ class TelegramCommands:
         if not cmd:
             return None
         chat_id = str(msg["chat"]["id"])
+        lang = self.lang(chat_id, (msg.get("from") or {}).get("language_code"))
+        t = say(lang)
         if not self._limit.hit(chat_id):
             log.debug("Chat over the limit of %d commands a minute", PER_MINUTE)
             if not self._told.hit(chat_id):
                 return None                    # said once, then silence
-            return chat_id, "Çok hızlı gidiyorsun. Bir dakika sonra tekrar dene."
+            return chat_id, t("Çok hızlı gidiyorsun. Bir dakika sonra tekrar dene.", "That was too fast. Try again in a minute.")
         if not self.public and chat_id not in self.allowed:
-            return chat_id, (
-                "Bu botu kullanma iznin yok.\n"
-                f"Sohbet kimliğin: <code>{chat_id}</code>\n"
-                "Erişim için bu numarayı panelin sahibine gönder."
-            )
-        return chat_id, self.respond(cmd, parse_args(text), chat_id)
+            return chat_id, t(
+                f"Bu botu kullanma iznin yok.\nSohbet kimliğin: <code>{chat_id}</code>\nErişim için bu numarayı panelin sahibine gönder.",
+                f"You may not use this bot.\nYour chat id: <code>{chat_id}</code>\nTo get access, send this number to the owner of the site.")
+        return chat_id, self.respond(cmd, parse_args(text), chat_id, lang)
 
     def _api(self, method: str, **params):
         r = requests.post(f"https://api.telegram.org/bot{self.token}/{method}", json=params, timeout=40)
@@ -334,7 +394,8 @@ class TelegramCommands:
     def _loop(self) -> None:
         offset = None
         try:
-            self._api("setMyCommands", commands=[{"command": c, "description": d} for c, d in COMMANDS])
+            for lang, only in (("en", {}), ("tr", {"language_code": "tr"})):               # English is what every other language sees
+                self._api("setMyCommands", commands=[{"command": c, "description": d} for c, d in COMMANDS[lang]], **only)
             # skip whatever was sent while the engine was down
             backlog = self._api("getUpdates", offset=-1, timeout=0) or []
             offset = backlog[-1]["update_id"] + 1 if backlog else None

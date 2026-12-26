@@ -4,6 +4,8 @@
 
 A multi-strategy crypto signal engine for Binance, built with Python. Strategies are prototyped in TradingView Pine Script, backtested on real Binance data and run live as paper-trading bots with Telegram alerts.
 
+**Live site: [kriptosinyal.vercel.app](https://kriptosinyal.vercel.app/?lang=en)** (English and Turkish)
+
 > ⚠️ **Paper trading only.** No real orders are placed. Educational project, not financial advice.
 
 ---
@@ -146,7 +148,7 @@ python -m cryptobot status    # balances, open positions, last trades
 python -m pytest              # tests
 ```
 
-Every push to `main` runs the tests, builds the dashboard and starts the Docker image on GitHub (`.github/workflows/tests.yml`).
+Every push to `main` runs the tests, builds the dashboard and starts the Docker image on GitHub, on Intel and Arm (`.github/workflows/tests.yml`).
 
 ## Web dashboard
 
@@ -179,7 +181,19 @@ Without Telegram credentials, alerts are only written to the log. To get a token
 
 **Try it on your own Windows PC first (no server):** [docs/BILGISAYARDA.md](docs/BILGISAYARDA.md). `scripts\windows\kurulum.bat` sets everything up, and `scripts\windows\baslat.bat` runs the engine and the website in one process (`python -m cryptobot all`) and exposes them through a free Cloudflare quick tunnel.
 
-**Permanent:**
+**A copy of the site on Vercel (free, fixed address):** the bots send what the pages show to a static copy after every 4h candle (`cryptobot/publish.py`), so the site stays open while their computer is off. Prices come live from Binance.
+
+```bash
+cd frontend
+npx vercel link && npx vercel blob create-store my-site --access public     # put the store's address into frontend/vercel.json
+npx vercel env add SITE_KEY production                                       # a long random value, also in .env with SITE_URL
+npx vercel deploy --prod
+cd .. && python -m cryptobot publish                                         # the first data; later the bots do it themselves
+```
+
+**Bots on Oracle's free server, 24/7:** [docs/ORACLE.md](docs/ORACLE.md) (in Turkish).
+
+**Everything on a rented server:**
 `docker compose up -d --build` runs everything on a server: the engine, the dashboard and Caddy, which provides automatic HTTPS. The step-by-step guide (in Turkish) for a fresh Hetzner Ubuntu server is in **[docs/KURULUM.md](docs/KURULUM.md)**:
 
 ```bash
@@ -190,7 +204,7 @@ bash deploy/update.sh         # later: backup, git pull, rebuild, restart
 
 ## Alerts for visitors
 
-Visitors don't install anything. On the website they enter an e-mail address, pick bots and "entries only" or "entries + exits", and confirm through a double opt-in link. Every mail has a preferences link and RFC 8058 one-click unsubscribe. On Telegram they send `/abone btc`, `/abone hepsi alim` or `/iptal` to the public bot.
+Visitors don't install anything. On the website they enter an e-mail address, pick bots and "entries only" or "entries + exits", and confirm through a double opt-in link. Every mail has a preferences link and RFC 8058 one-click unsubscribe. On Telegram they send `/subscribe btc`, `/subscribe all entry` or `/unsubscribe` to the public bot. It speaks English and Turkish (`/abone btc`, `/iptal`): the language of the Telegram app decides, `/lang en` or `/lang tr` changes it, and alerts follow.
 
 When a bot opens or closes a position, alerts are written to an `outbox` table. A sender thread in the engine delivers them over SMTP (any provider: Gmail app password without a domain, Brevo/Resend with one) and the Telegram API, with retries and de-duplication. Unconfirmed sign-ups are deleted after 7 days and sent-mail records after 30 days. The privacy notice is at `/gizlilik`. Sign-ups are limited to 5 per visitor in 15 minutes, Telegram commands to 12 per chat in a minute.
 
@@ -211,6 +225,7 @@ cryptobot/
   notifier.py     Telegram notifications
   telegram_bot.py Telegram commands (/abone, /iptal, /durum, ...)
   alerts.py       subscriber alerts: templates, SMTP, outbox sender
+  publish.py      sends what the site shows to its copy on Vercel
   limits.py       how often one visitor or chat may ask for something
   exams.py        strategies from videos, before and after the day they were published (/sinav)
   api.py          FastAPI dashboard API + invite-key access, serves web/dist

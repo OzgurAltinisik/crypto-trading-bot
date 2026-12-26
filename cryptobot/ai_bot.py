@@ -120,8 +120,12 @@ class Feed:
         return (self.t0 + pd.Timedelta(minutes=int(minute))).tz_localize("UTC").isoformat()
 
 
-def reason(t: dict) -> str:
+def reason(t: dict, lang: str = "tr") -> str:
     """Why the model took this trade, in words."""
+    if lang == "en":
+        line = f"a {t['age']:.0f}-day-old {'high' if t['swept'] == 1 else 'low'} was broken"
+        trend = {"with": "the trend points the same way", "against": "the trend points the other way", "none": "no clear trend"}[t["trend"]]
+        return f"{line}, bets on {'the move going on' if t['follow'] else 'a turn back'}; {trend}"
     line = f"{t['age']:.0f} günlük {'tepe aşıldı' if t['swept'] == 1 else 'dip kırıldı'}"
     trend = {"with": "trend aynı yönde", "against": "trend ters yönde", "none": "trend kararsız"}[t["trend"]]
     return f"{line}, {'devamına' if t['follow'] else 'dönüşüne'} oynuyor; {trend}"
@@ -131,12 +135,16 @@ def turkish_time(iso: str) -> str:
     return (_naive(iso) + pd.Timedelta(hours=3)).strftime("%d.%m %H:%M")
 
 
+def utc_time(iso: str) -> str:
+    return _naive(iso).strftime("%d %b %H:%M")
+
+
 class AiBot(LiveBot):
     """`last_candle` is the newest 4h candle the model has decided on; the next decision needs one more minute after a close."""
 
     feed: Feed | None = None        # opened on the first tick: a problem here must not stop the other bots
     failures = 0
-    why = ""
+    why = {"tr": "", "en": ""}
 
     @property
     def decided(self) -> int:
@@ -202,7 +210,7 @@ class AiBot(LiveBot):
         share = min(size.max_position, (size.risk_per_trade or size.max_position) / t["risk_pct"])
         pos = Position(entry_time=self.feed.iso(t["start"]), entry_price=price, stop=stop, initial_stop=stop,
                        qty=self.account.balance * share / price, side="long" if t["dir"] == 1 else "short")
-        self.account.position, self.why = pos, reason(t)
+        self.account.position, self.why = pos, {k: reason(t, k) for k in ("tr", "en")}
         self.last_candle = self.feed.iso(t["start"] - BAR)
         self.storage.save_signal(self.cfg.id, self.cfg.symbol, self.last_candle, "BUY" if t["dir"] == 1 else "SELL", price, True)
         return Event("open", position=pos)
@@ -226,17 +234,23 @@ class AiBot(LiveBot):
             p, at = e.position, e.position.entry_time
             risk = abs(p.entry_price - p.stop) * p.qty
             details = {"entry_price": p.entry_price, "stop": p.stop, "side": p.side}
-            notes = ["Take profit: sabit hedef yok, günlük mum ters dönünce çıkar",
-                     f"Stop olursa: -${risk:,.0f} (sanal bakiyenin %{risk / self.account.balance * 100:.1f}'i)", f"Neden: {self.why}"]
+            share = risk / self.account.balance * 100
+            notes = {"tr": ["Take profit: sabit hedef yok, günlük mum ters dönünce çıkar",
+                            f"Stop olursa: -${risk:,.0f} (sanal bakiyenin %{share:.1f}'i)", f"Neden: {self.why['tr']}"],
+                     "en": ["Take profit: no fixed target, it leaves when the daily candle turns",
+                            f"If the stop is hit: -${risk:,.0f} ({share:.1f}% of the virtual balance)", f"Why: {self.why['en']}"]}
         else:
             t, at = e.trade, e.trade.exit_time
             s = self.storage.trade_summary(self.cfg.id)
             details = {"entry_price": t.entry_price, "exit_price": t.exit_price, "pnl_pct": t.pnl_pct, "reason": t.reason, "side": t.side}
-            notes = [f"Kâr/zarar: {'-' if t.pnl_usd < 0 else '+'}${abs(t.pnl_usd):,.0f} · sanal bakiye ${t.balance_after:,.0f}",
-                     f"Şimdiye kadar {s['n']} işlem, {s['wins']} kazanç"]
+            money = f"{'-' if t.pnl_usd < 0 else '+'}${abs(t.pnl_usd):,.0f}"
+            notes = {"tr": [f"Kâr/zarar: {money} · sanal bakiye ${t.balance_after:,.0f}", f"Şimdiye kadar {s['n']} işlem, {s['wins']} kazanç"],
+                     "en": [f"Profit/loss: {money} · virtual balance ${t.balance_after:,.0f}", f"So far {s['n']} trade{'' if s['n'] == 1 else 's'}, {s['wins']} won"]}
         if self.exchange.milliseconds() / 60_000 - self.feed.epoch - self.feed.minute(at) > LATE_MINUTES:
-            when = turkish_time(at) if e.kind == "open" else f"{turkish_time(e.trade.entry_time)} - {turkish_time(at)}"
-            notes.append(f"⏰ Geç haber: {when} (bilgisayar ya da internet kapalıydı)")
+            def when(show) -> str:
+                return show(at) if e.kind == "open" else f"{show(e.trade.entry_time)} - {show(at)}"
+            notes["tr"].append(f"⏰ Geç haber: {when(turkish_time)} (bilgisayar ya da internet kapalıydı)")
+            notes["en"].append(f"⏰ Late news: {when(utc_time)} UTC (the computer or its connection was off)")
         return ("entry" if e.kind == "open" else "exit"), at, details | {"name": self.cfg.label, "notes": notes}
 
     def message(self, e: Event) -> str:

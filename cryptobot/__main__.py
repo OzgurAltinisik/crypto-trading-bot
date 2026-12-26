@@ -6,6 +6,7 @@
     python -m cryptobot optimize donchian_btc_4h  # walk-forward search, see config/optimize.yaml
     python -m cryptobot serve [--host 0.0.0.0] [--port 8000]   # web dashboard
     python -m cryptobot all                      # engine + dashboard in one process
+    python -m cryptobot publish                  # send the website's copy on Vercel what this one shows now
     python -m cryptobot status                   # balances, open positions, last trades
 """
 from __future__ import annotations
@@ -91,9 +92,13 @@ def cmd_serve(cfg, args):
     import uvicorn
 
     from .api import create_app
+    from .publish import Publisher
 
     setup_logging(None)
     log_access_mode()
+    copy = Publisher.from_env(cfg, args.port)
+    if copy:
+        copy.start()
     # behind a reverse proxy (Caddy / Cloudflare Tunnel), trust its X-Forwarded-Proto/For so
     # redirects and cookies use https; FORWARDED_ALLOW_IPS="*" is set in docker-compose.yml
     uvicorn.run(create_app(cfg), host=args.host, port=args.port, log_level="warning",
@@ -110,6 +115,7 @@ def cmd_all(cfg, args):
     from .api import create_app
     from .engine import Engine
     from .notifier import TelegramNotifier
+    from .publish import Publisher
 
     setup_logging(cfg.log_dir)
     log_access_mode()
@@ -129,9 +135,14 @@ def cmd_all(cfg, args):
             "Website could not start on port %d (already in use?). Stopping.", args.port)
         raise SystemExit(1)
     logging.getLogger(__name__).info("Website on http://%s:%d", args.host, args.port)
+    copy = Publisher.from_env(cfg, args.port)
+    if copy:
+        copy.start()
     try:
         Engine(cfg, TelegramNotifier(os.getenv("TELEGRAM_TOKEN"), os.getenv("TELEGRAM_CHAT_ID"))).run()
     finally:
+        if copy:
+            copy.stop()
         server.should_exit = True
         web.join(timeout=5)
 
@@ -163,12 +174,24 @@ def cmd_test_alert(cfg, _args):
         text = ("🧪 <b>Test bildirimi</b>\n"
                 "Bu gerçek bir işlem değil; bildirim zinciri çalışıyor mu diye gönderildi.\n"
                 f"Aboneliklerin: <b>{coins}</b>")
+        if sub["channel"] == "telegram" and storage.chat_lang(sub["address"]) == "en":
+            text = f"🧪 <b>Test alert</b>\nThis is not a real trade; it was sent to see whether alerts arrive.\nYour subscriptions: <b>{coins}</b>"
         if sub["channel"] == "telegram":
             storage.enqueue("telegram", sub["address"], text, dedupe_key=f"test:{sub['address']}:{stamp}")
         else:
             storage.enqueue("email", sub["address"], text.replace("<b>", "").replace("</b>", ""),
                             "Kripto Sinyal: test bildirimi", dedupe_key=f"test:{sub['address']}:{stamp}")
     print(f"Queued a test alert for {len(subs)} subscriber(s). The running engine sends it within ~5 seconds.")
+
+
+def cmd_publish(cfg, args):
+    from .publish import Publisher
+
+    setup_logging(None)
+    copy = Publisher.from_env(cfg, args.port)
+    if not copy:
+        raise SystemExit("SITE_URL and SITE_KEY are not set in .env")
+    copy.send()
 
 
 def cmd_status(cfg, _args):
@@ -211,13 +234,15 @@ def main(argv=None):
     al = sub.add_parser("all", help="engine + website in one process (home PC / single container)")
     al.add_argument("--host", default="127.0.0.1")
     al.add_argument("--port", type=int, default=8000)
+    pb = sub.add_parser("publish", help="send the website's copy on Vercel what this one shows now")
+    pb.add_argument("--port", type=int, default=8000, help="port of the website running on this computer")
     sub.add_parser("status", help="show balances and recent trades")
     sub.add_parser("test-alert", help="send a test alert to every subscriber (engine must be running)")
     args = ap.parse_args(argv)
 
     cfg = load_config(Path(args.config))
     {"run": cmd_run, "backtest": cmd_backtest, "optimize": cmd_optimize, "serve": cmd_serve, "all": cmd_all,
-     "status": cmd_status, "test-alert": cmd_test_alert}[args.cmd](cfg, args)
+     "publish": cmd_publish, "status": cmd_status, "test-alert": cmd_test_alert}[args.cmd](cfg, args)
 
 
 if __name__ == "__main__":

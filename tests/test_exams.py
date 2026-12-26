@@ -36,3 +36,12 @@ def test_api(setup):  # noqa: F811
     assert [e["id"] for e in d] == [e.id for e in EXAMS]
     assert d[0]["until"] > 0 and len(d[0]["series"]) > 5 and d[-1]["verdict"] == "unclear"
     assert c.get("/sinav").status_code in (200, 503)
+
+
+def test_every_exam_has_an_english_text_on_the_website():
+    from pathlib import Path
+    text = (Path(__file__).parents[1] / "frontend" / "src" / "lib" / "text.tsx").read_text(encoding="utf-8")
+    english = text[text.index("const en: typeof tr"):]
+    english = english[english.index("texts: {"):english.index("privacy: {")]
+    for e in EXAMS:
+        assert f'"{e.id}": {{' in english or f"{e.id}: {{" in english, e.id

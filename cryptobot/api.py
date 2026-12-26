@@ -195,7 +195,7 @@ def create_app(config: AppConfig, exchange=None, dashboard_key: Optional[str] = 
                 "id": b.id, "name": b.name, "symbol": b.symbol, "timeframe": b.timeframe,
                 "strategy": b.strategy_name, "description": b.strategy.describe(),
                 "risk_per_trade_pct": b.sizing.risk_per_trade * 100 if b.sizing.risk_per_trade else None,
-                "initial_balance": b.initial_balance,
+                "initial_balance": b.initial_balance, "fee": b.fee,
                 "balance": st.get("balance", b.initial_balance),
                 "position": pos,
                 "last_candle": st.get("last_candle"),

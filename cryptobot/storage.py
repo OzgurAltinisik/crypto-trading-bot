@@ -67,6 +67,11 @@ CREATE TABLE IF NOT EXISTS subscribers (
     confirm_sent_at TEXT,
     UNIQUE (channel, address)
 );
+-- the language a Telegram chat gets its answers and alerts in (tr / en); a subscriber without a row gets Turkish
+CREATE TABLE IF NOT EXISTS chat_lang (
+    address         TEXT PRIMARY KEY,
+    lang            TEXT NOT NULL
+);
 -- messages waiting to be sent by the engine's sender thread
 CREATE TABLE IF NOT EXISTS outbox (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -265,7 +270,21 @@ class Storage:
 
     def delete_subscriber(self, token: str) -> bool:
         with self._conn() as c:
+            c.execute("DELETE FROM chat_lang WHERE address=(SELECT address FROM subscribers WHERE token=? AND channel='telegram')", (token,))
             return c.execute("DELETE FROM subscribers WHERE token=?", (token,)).rowcount > 0
+
+    def chat_lang(self, chat_id: str) -> Optional[str]:
+        with self._conn() as c:
+            row = c.execute("SELECT lang FROM chat_lang WHERE address=?", (chat_id,)).fetchone()
+        return row["lang"] if row else None
+
+    def set_chat_lang(self, chat_id: str, lang: str) -> None:
+        with self._conn() as c:
+            c.execute("INSERT INTO chat_lang (address, lang) VALUES (?,?) ON CONFLICT(address) DO UPDATE SET lang=excluded.lang", (chat_id, lang))
+
+    def forget_chat_lang(self, chat_id: str) -> None:
+        with self._conn() as c:
+            c.execute("DELETE FROM chat_lang WHERE address=?", (chat_id,))
 
     def all_subscribers(self, confirmed_only: bool = True) -> list[dict]:
         q = "SELECT * FROM subscribers" + (" WHERE confirmed=1" if confirmed_only else "") + " ORDER BY id"

@@ -2,9 +2,10 @@ import { ArrowLeft, BellOff, Check, CircleAlert } from "lucide-react"
 import React from "react"
 
 import { Frame } from "@/components/frame"
-import { Logo } from "@/components/header"
+import { LangSwitch, Logo } from "@/components/header"
 import { BotPicker, EventsPicker } from "@/components/subscribe"
-import { api, type Events, type SiteConfig, type Subscription } from "@/lib/api"
+import { api, COPY, type Events, type SiteConfig, type Subscription } from "@/lib/api"
+import { t } from "@/lib/text"
 
 export function Shell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   const width = wide ? "max-w-[980px]" : "max-w-[760px]"
@@ -18,9 +19,12 @@ export function Shell({ children, wide = false }: { children: React.ReactNode; w
             </span>
             <span className="text-[15px] font-semibold tracking-tight">Kripto Sinyal</span>
           </a>
-          <a href="/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
-            <ArrowLeft className="size-3.5" /> Panele dön
-          </a>
+          <span className="flex items-center gap-4">
+            <LangSwitch />
+            <a href="/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
+              <ArrowLeft className="size-3.5" /> {t.nav.back}
+            </a>
+          </span>
         </div>
       </header>
       <main className={`mx-auto ${width} px-4 py-10 sm:px-6`}>{children}</main>
@@ -86,34 +90,34 @@ export function ManagePage() {
 
   return (
     <Shell>
-      <div className="mb-1 font-mono text-[11px] tracking-[0.06em] text-faint">bildirim tercihleri</div>
-      <h1 className="mb-6 text-[28px] font-medium tracking-[-0.02em]">Aboneliğin</h1>
+      <div className="mb-1 font-mono text-[11px] tracking-[0.06em] text-faint">{t.manage.eyebrow}</div>
+      <h1 className="mb-6 text-[28px] font-medium tracking-[-0.02em]">{t.manage.title}</h1>
 
       {status === "onaylandi" && phase !== "left" && (
         <Notice tone="up">
-          <b>Aboneliğin onaylandı.</b> Seçtiğin bot işleme girdiğinde sana e-posta göndereceğiz.
+          <b>{t.manage.confirmed}</b> {t.manage.confirmedText}
         </Notice>
       )}
 
-      {phase === "loading" && <p className="text-muted">Yükleniyor…</p>}
+      {phase === "loading" && <p className="text-muted">{t.loading}</p>}
 
       {phase === "missing" && (
         <Notice tone="down">
-          <b>Bu link geçersiz ya da abonelik silinmiş.</b>
+          <b>{t.manage.missing}</b>
           <p className="mt-1 text-muted">
-            Tekrar abone olmak için{" "}
-            <a href="/#bildirim" className="text-ink underline underline-offset-2">
-              ana sayfadaki formu
-            </a>{" "}
-            kullan.
+            {t.manage.missingText((s) => (
+              <a href="/#bildirim" className="text-ink underline underline-offset-2">
+                {s}
+              </a>
+            ))}
           </p>
         </Notice>
       )}
 
       {phase === "left" && (
         <Notice tone="neutral">
-          <b>Abonelikten çıktın.</b>
-          <p className="mt-1 text-muted">Adresin silindi; artık bildirim gelmeyecek.</p>
+          <b>{t.manage.left}</b>
+          <p className="mt-1 text-muted">{t.manage.leftText}</p>
         </Notice>
       )}
 
@@ -122,16 +126,16 @@ export function ManagePage() {
           {askLeave ? (
             <Frame innerClassName="p-5 sm:p-6">
               <BellOff className="mb-3 size-5" />
-              <h2 className="text-lg font-semibold">Abonelikten çıkmak istiyor musun?</h2>
+              <h2 className="text-lg font-semibold">{t.manage.ask}</h2>
               <p className="mt-1 text-[14px] text-muted">
-                <b className="text-ink">{sub.address}</b> adresine hiçbir bildirim gitmez ve adresin silinir.
+                {t.manage.askText(<b className="text-ink">{sub.address}</b>)}
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <button type="button" onClick={leave} className="bg-inv px-4 py-2.5 text-[14px] font-semibold text-inv-ink hover:opacity-90">
-                  Evet, abonelikten çık
+                  {t.manage.yes}
                 </button>
                 <button type="button" onClick={() => setAskLeave(false)} className="border border-line-strong px-4 py-2.5 text-[14px] hover:border-ink">
-                  Vazgeç, tercihlerimi değiştireyim
+                  {t.manage.no}
                 </button>
               </div>
             </Frame>
@@ -139,16 +143,16 @@ export function ManagePage() {
             <Frame innerClassName="grid gap-6 p-5 sm:p-6">
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-[14px]">
                 <span>
-                  <span className="text-muted">{sub.channel === "email" ? "E-posta" : "Telegram"}:</span> <b>{sub.address}</b>
+                  <span className="text-muted">{sub.channel === "email" ? t.manage.mail : "Telegram"}:</span> <b>{sub.address}</b>
                 </span>
-                {!sub.confirmed && <span className="text-[12.5px] text-down">Henüz onaylanmadı — maildeki linke tıkla</span>}
+                {!sub.confirmed && <span className="text-[12.5px] text-down">{t.manage.unconfirmed}</span>}
               </div>
               {config && <BotPicker bots={config.bots} value={bots} onChange={setBots} />}
               <EventsPicker value={events} onChange={setEvents} />
               {error && <p className="text-[13px] text-down">{error}</p>}
               {phase === "saved" && (
                 <p className="inline-flex items-center gap-1.5 text-[13px] text-up">
-                  <Check className="size-4" /> Kaydedildi
+                  <Check className="size-4" /> {t.manage.saved}
                 </p>
               )}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
@@ -158,10 +162,10 @@ export function ManagePage() {
                   disabled={!bots.length}
                   className="bg-inv px-4 py-2.5 text-[14px] font-semibold text-inv-ink hover:opacity-90 disabled:opacity-50"
                 >
-                  Tercihleri kaydet
+                  {t.manage.save}
                 </button>
                 <button type="button" onClick={() => setAskLeave(true)} className="text-[13px] text-muted underline underline-offset-2 hover:text-down">
-                  Abonelikten çık
+                  {t.manage.leave}
                 </button>
               </div>
             </Frame>
@@ -179,60 +183,31 @@ export function PrivacyPage() {
     api<SiteConfig>("/api/config").then(setConfig).catch(() => {})
   }, [])
   const contact = config?.contact_email
-  const H = ({ children }: { children: React.ReactNode }) => <h2 className="mt-8 mb-2 text-[17px] font-semibold tracking-tight">{children}</h2>
+  const sections = t.privacy.sections({ email: config?.email_enabled ?? false, copy: COPY })
+  const rights = sections.length - 2 // the contact address belongs to the part about the visitor's rights
   return (
     <Shell>
-      <div className="mb-1 font-mono text-[11px] tracking-[0.06em] text-faint">kvkk</div>
-      <h1 className="mb-2 text-[28px] font-medium tracking-[-0.02em]">Aydınlatma metni</h1>
-      <p className="text-[13px] text-muted">6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında</p>
+      <div className="mb-1 font-mono text-[11px] tracking-[0.06em] text-faint">{t.privacy.eyebrow}</div>
+      <h1 className="mb-2 text-[28px] font-medium tracking-[-0.02em]">{t.privacy.title}</h1>
+      <p className="text-[13px] text-muted">{t.privacy.law}</p>
       <Frame className="mt-6" innerClassName="p-5 text-[14.5px] leading-relaxed text-soft sm:p-7">
-        <H>Hangi veriyi topluyoruz?</H>
-        <p>
-          Telegram botuna abone olursan <b>Telegram sohbet kimliğini</b> (bir numara), seçtiğin botları ve bildirim türünü saklarız.
-          {config?.email_enabled && " E-posta ile kaydolursan e-posta adresini de saklarız."} Adını, telefon numaranı, konumunu ya da ödeme
-          bilgisini almayız. Sitede reklam veya takip çerezi yoktur.
-        </p>
-        <H>Ne için kullanıyoruz?</H>
-        <p>
-          Sadece seçtiğin botlar işleme girdiğinde ya da çıktığında sana bildirim göndermek ve aboneliğini yönetmen için. Adresini kimseyle
-          paylaşmayız, satmayız, reklam için kullanmayız.
-        </p>
-        <H>Hukuki sebep</H>
-        <p>
-          Açık rızan (KVKK m. 5/1). Rızanı botta <code className="font-mono text-[13px]">/abone</code> yazarak
-          {config?.email_enabled && " ya da e-postadaki onay linkine tıklayarak"} verirsin;{" "}
-          <code className="font-mono text-[13px]">/iptal</code> ile istediğin an geri alırsın.
-        </p>
-        <H>Ne kadar saklıyoruz?</H>
-        <p>
-          Abone olduğun sürece. <code className="font-mono text-[13px]">/iptal</code> yazdığında ya da botu engellediğinde kaydın hemen
-          silinir. Gönderilmiş bildirim kayıtları 30 gün sonra otomatik silinir.
-        </p>
-        <H>Veriler nerede?</H>
-        <p>
-          Sitenin çalıştığı sunucuda saklanır. Bildirimler Telegram üzerinden iletilir{config?.email_enabled && ", e-postalar bir e-posta gönderim hizmeti aracılığıyla"};
-          bu yurt dışına aktarım açık rızan kapsamındadır.
-        </p>
-        <H>Hakların</H>
-        <p>
-          KVKK m. 11 kapsamında verilerine erişme, düzeltme ve silinmesini isteme hakkın var. Botta{" "}
-          <code className="font-mono text-[13px]">/aboneliklerim</code> ile kayıtlı bilgini görebilir,{" "}
-          <code className="font-mono text-[13px]">/iptal</code> ile silebilirsin.
-          {contact && (
-            <>
-              {" "}
-              Diğer talepler için:{" "}
-              <a className="text-ink underline underline-offset-2" href={`mailto:${contact}`}>
-                {contact}
-              </a>
-            </>
-          )}
-        </p>
-        <H>Önemli</H>
-        <p>
-          Bu site eğitim amaçlıdır. Botlar sanal bakiyeyle işlem yapar (paper trading); gerçek emir gönderilmez. Bildirimler ve sitedeki hiçbir
-          içerik yatırım tavsiyesi değildir.
-        </p>
+        {sections.map((s, i) => (
+          <React.Fragment key={s.h}>
+            <h2 className="mt-8 mb-2 text-[17px] font-semibold tracking-tight">{s.h}</h2>
+            <p>
+              {s.p}
+              {i === rights && contact && (
+                <>
+                  {" "}
+                  {t.privacy.contact}{" "}
+                  <a className="text-ink underline underline-offset-2" href={`mailto:${contact}`}>
+                    {contact}
+                  </a>
+                </>
+              )}
+            </p>
+          </React.Fragment>
+        ))}
       </Frame>
     </Shell>
   )

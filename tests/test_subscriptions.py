@@ -206,7 +206,7 @@ def test_telegram_subscribe_commands(env):
     t = TelegramCommands("tok", cfg, storage, TelegramNotifier(None, None), set(), prices=lambda s: {})
 
     def say(text, chat=42):
-        return t.handle_update({"update_id": 1, "message": {"chat": {"id": chat}, "text": text}})[1]
+        return t.handle_update({"update_id": 1, "message": {"chat": {"id": chat}, "from": {"language_code": "tr"}, "text": text}})[1]
 
     assert "Hangi bot" in say("/abone")
     assert "Hangi bot" in say("/abone doge")

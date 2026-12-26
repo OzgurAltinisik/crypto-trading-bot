@@ -23,7 +23,7 @@ import time
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
-from typing import Callable, Optional, Sequence
+from typing import Callable, Optional, Sequence, Union
 
 import requests
 
@@ -40,7 +40,17 @@ REASONS_TR = {
     "DAILY CANDLE": "Günlük mum döndü",
     "TIME LIMIT": "60 gün doldu",
 }
+REASONS_EN = {
+    "STOP-LOSS": "Stop loss",
+    "TAKE-PROFIT": "Target",
+    "SELL SIGNAL": "Sell signal",
+    "BREAKEVEN STOP": "Break-even stop",
+    "TRAILING STOP": "Trailing stop",
+    "DAILY CANDLE": "Daily candle turned",
+    "TIME LIMIT": "60 days were up",
+}
 EVENTS = {"all": "alım + satım", "entry": "sadece alımlar"}
+EVENTS_EN = {"all": "entries + exits", "entry": "entries only"}
 
 
 def new_token() -> str:
@@ -49,6 +59,12 @@ def new_token() -> str:
 
 def public_url() -> str:
     return os.getenv("PUBLIC_URL", "http://localhost:8000").rstrip("/")
+
+
+def site_url() -> Optional[str]:
+    """Where people look: the copy on Vercel if there is one, because its address never changes (publish.py)."""
+    copy = None if os.getenv("DASHBOARD_KEY") else os.getenv("SITE_URL")
+    return (copy or os.getenv("PUBLIC_URL") or "").rstrip("/") or None
 
 
 def manage_url(token: str) -> str:
@@ -105,32 +121,36 @@ def render_trade_alert(kind: str, symbol: str, timeframe: str, bot_id: str, *, e
                        stop: Optional[float] = None, exit_price: Optional[float] = None,
                        pnl_pct: Optional[float] = None, reason: Optional[str] = None,
                        token: str = "", name: Optional[str] = None, side: str = "long",
-                       notes: Sequence[str] = ()) -> Rendered:
-    """kind = 'entry' or 'exit'. A named bot (the AI) says LONG or SHORT and adds its own `notes` (HTML lines)."""
-    link = f"{public_url()}/?bot={bot_id}"
+                       notes: Union[Sequence[str], dict] = (), lang: str = "tr") -> Rendered:
+    """kind = 'entry' or 'exit'. A named bot (the AI) says LONG or SHORT and adds its own `notes` (HTML lines, or one list per language)."""
+    def say(tr: str, en: str) -> str:
+        return tr if lang == "tr" else en
+
+    link = f"{site_url() or public_url()}/?bot={bot_id}" + say("", "&lang=en")
+    see = say("Panelde gör", "See it on the site")
     if kind == "entry":
-        title = f"{name}: {side.upper()} açıldı" if name else f"{symbol} botu işleme girdi"
+        title = say(f"{name}: {side.upper()} açıldı", f"{name}: {side.upper()} opened") if name else say(f"{symbol} botu işleme girdi", f"The {symbol} bot entered a trade")
         subject = f"{'🔴' if side == 'short' else '🟢'} {title} — {fmt_price(entry_price)}"
-        lines = [f"Giriş fiyatı: <b>{fmt_price(entry_price)}</b>"]
+        lines = [f"{say('Giriş fiyatı', 'Entry price')}: <b>{fmt_price(entry_price)}</b>"]
         if stop:
             lines.append(f"Stop: {fmt_price(stop)} ({(stop / entry_price - 1) * 100:+.2f}%)")
     else:
         emoji = "✅" if (pnl_pct or 0) > 0 else "❌" if name else "🔴"
-        title = f"{name}: {side.upper()} kapandı" if name else f"{symbol} botu pozisyonu kapattı"
+        title = say(f"{name}: {side.upper()} kapandı", f"{name}: {side.upper()} closed") if name else say(f"{symbol} botu pozisyonu kapattı", f"The {symbol} bot closed its position")
         subject = f"{emoji} {title} — {pnl_pct:+.2f}%"
         lines = [
-            f"Sebep: {html.escape(REASONS_TR.get(reason or '', reason or ''))}",
-            f"Giriş {fmt_price(entry_price)} → çıkış {fmt_price(exit_price or 0)}",
-            f"Sonuç: <b>{pnl_pct:+.2f}%</b>",
+            f"{say('Sebep', 'Reason')}: {html.escape((REASONS_TR if lang == 'tr' else REASONS_EN).get(reason or '', reason or ''))}",
+            f"{say('Giriş', 'Entry')} {fmt_price(entry_price)} → {say('çıkış', 'exit')} {fmt_price(exit_price or 0)}",
+            f"{say('Sonuç', 'Result')}: <b>{pnl_pct:+.2f}%</b>",
         ]
-    lines += notes
+    lines += notes[lang] if isinstance(notes, dict) else notes
     lines.append(f'<span style="color:#7b7b7b">{html.escape(timeframe)} · {html.escape(bot_id)}</span>')
     ft, fh = _footer(token)
     plain = "\n".join(l.replace("<b>", "").replace("</b>", "") for l in lines[:-1])
     text = f"{title}\n\n{plain}\n\nPanel: {link}\n\n{ft}"
     head = f"{subject.split()[0]} <b>{html.escape(title)}</b>" if name else f"<b>{html.escape(title)}</b>"
-    tg = head + "\n" + "\n".join(lines[:-1]) + f'\n<a href="{html.escape(link)}">Panelde gör</a>'
-    return Rendered(subject, text, _email_html(title, lines, ("Panelde gör", link), fh), tg)
+    tg = head + "\n" + "\n".join(lines[:-1]) + f'\n<a href="{html.escape(link)}">{see}</a>'
+    return Rendered(subject, text, _email_html(title, lines, (see, link), fh), tg)
 
 
 def render_confirmation(token: str, bots: list[str], events: str, bot_names: dict[str, str]) -> Rendered:
@@ -164,7 +184,8 @@ def queue_trade_alerts(storage: Storage, kind: str, bot_id: str, symbol: str, ti
     `event_time` makes the dedupe key, so a restart never sends the same alert twice."""
     n = 0
     for sub in storage.subscribers_for(bot_id, kind):
-        r = render_trade_alert(kind, symbol, timeframe, bot_id, token=sub["token"], **details)
+        lang = (storage.chat_lang(sub["address"]) if sub["channel"] == "telegram" else None) or "tr"
+        r = render_trade_alert(kind, symbol, timeframe, bot_id, token=sub["token"], lang=lang, **details)
         key = f"{sub['channel']}:{sub['address']}:{bot_id}:{kind}:{event_time}"
         if sub["channel"] == "email":
             ok = storage.enqueue("email", sub["address"], r.text, r.subject, r.html,

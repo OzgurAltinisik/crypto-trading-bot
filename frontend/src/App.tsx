@@ -9,9 +9,11 @@ import { Header, Logo } from "@/components/header"
 import { HowItWorks } from "@/components/how-it-works"
 import { PriceChart } from "@/components/price-chart"
 import { SubscribeSection } from "@/components/subscribe"
-import { usePoll, useScheme } from "@/hooks/use-data"
+import { useBacktestMetrics, usePoll, useScheme } from "@/hooks/use-data"
 import { ApiError, type Backtest, type Bot, type ChartData, type Overview, type Signal, type SiteConfig, type Trade } from "@/lib/api"
 import { money, pct, pct0, tone, usd0, when } from "@/lib/format"
+import { equity } from "@/lib/profit"
+import { t } from "@/lib/text"
 import { cn } from "@/lib/utils"
 
 function Kpi({ label, value, sub, className }: { label: string; value: React.ReactNode; sub?: React.ReactNode; className?: string }) {
@@ -27,40 +29,40 @@ function Kpi({ label, value, sub, className }: { label: string; value: React.Rea
 function Hero({ overview }: { overview: Overview | null }) {
   const bots = overview?.bots ?? []
   const open = bots.filter((b) => b.position).length
-  const balance = bots.reduce((s, b) => s + b.balance, 0)
+  const balance = bots.reduce((s, b) => s + equity(b), 0) // open trades at their current value
   const initial = bots.reduce((s, b) => s + b.initial_balance, 0)
   const trades = bots.reduce((s, b) => s + b.stats.trades, 0)
   const ret = initial ? (balance / initial - 1) * 100 : null
   return (
     <section className="pt-10 pb-8 sm:pt-14">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Tag>Paper trading · gerçek emir yok</Tag>
-        <Tag>Binance spot · 4 saatlik mumlar</Tag>
+        {t.hero.tags.map((x) => (
+          <Tag key={x}>{x}</Tag>
+        ))}
       </div>
       <h1 className="max-w-3xl text-[34px] leading-[1.06] font-medium tracking-[-0.03em] sm:text-[48px]">
-        Trendi takip eden botlar,
-        <span className="block text-faint">şeffaf sonuçlarla.</span>
+        {t.hero.title}
+        <span className="block text-faint">{t.hero.title2}</span>
       </h1>
       <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
-        Donchian kanal kırılımı stratejisi BTC, ETH ve SOL'de 7/24 çalışır; BTC'de ayrıca kendi kendine öğrenen bir model deneniyor. Her işlemde bakiyenin
-        küçük bir kısmı riske edilir. Sinyaller, pozisyonlar ve backtest sonuçları bu panelde herkese açık.
+        {t.hero.text}
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
         <a href="#bildirim" className="inline-flex items-center gap-2 bg-inv px-4 py-2.5 text-[14px] font-semibold text-inv-ink hover:opacity-90">
-          <BellRing className="size-4" /> Bildirim al
+          <BellRing className="size-4" /> {t.nav.alerts}
         </a>
         <a href="#botlar" className="inline-flex items-center gap-2 border border-line-strong px-4 py-2.5 text-[14px] hover:border-ink">
-          Botları incele
+          {t.hero.look}
         </a>
         <a href="/sinav" className="inline-flex items-center gap-2 border border-line-strong px-4 py-2.5 text-[14px] hover:border-ink">
-          Strateji sınavı
+          {t.nav.exams}
         </a>
       </div>
       <Frame className="mt-8" innerClassName="grid grid-cols-2 lg:grid-cols-4 [&>*:nth-child(3)]:border-l-0 lg:[&>*:nth-child(3)]:border-l [&>*:nth-child(n+3)]:border-t lg:[&>*:nth-child(n+3)]:border-t-0">
-        <Kpi label="Aktif bot" value={overview ? bots.length : "—"} sub={[...new Set(bots.map((b) => b.symbol.split("/")[0]))].join(" · ") || " "} />
-        <Kpi label="Açık pozisyon" value={overview ? open : "—"} sub={open ? "piyasada" : "hepsi nakitte bekliyor"} />
-        <Kpi label="Toplam sanal bakiye" value={overview ? usd0(balance) : "—"} sub={<span className={tone(ret)}>{pct(ret, 2)} başlangıçtan</span>} />
-        <Kpi label="Kapanan işlem" value={overview ? trades : "—"} sub="canlı paper trading" />
+        <Kpi label={t.hero.active} value={overview ? bots.length : "—"} sub={[...new Set(bots.map((b) => b.symbol.split("/")[0]))].join(" · ") || " "} />
+        <Kpi label={t.hero.open} value={overview ? open : "—"} sub={open ? t.hero.inMarket : t.hero.allCash} />
+        <Kpi label={t.hero.balance} value={overview ? usd0(balance) : "—"} sub={<span className={tone(ret)}>{t.hero.sinceStart(pct(ret, 2))}</span>} />
+        <Kpi label={t.hero.closed} value={overview ? trades : "—"} sub={t.hero.live} />
       </Frame>
     </section>
   )
@@ -72,16 +74,16 @@ function PositionBar({ bot }: { bot: Bot }) {
   const short = p.side === "short"
   const size = p.qty != null ? (p.qty * p.entry_price) / bot.balance * 100 : 100
   const items: [string, React.ReactNode][] = [
-    ["Giriş", money(p.entry_price)],
-    ["Stop", money(p.stop)],
-    ...(p.take_profit ? ([["Hedef", money(p.take_profit)]] as [string, React.ReactNode][]) : []),
-    ["Büyüklük", pct0(size)],
-    ["Açık K/Z", <span className={tone(p.unrealized_pct)}>{pct(p.unrealized_pct)}</span>],
+    [t.chart.entry, money(p.entry_price)],
+    [t.chart.stop, money(p.stop)],
+    ...(p.take_profit ? ([[t.chart.target, money(p.take_profit)]] as [string, React.ReactNode][]) : []),
+    [t.chart.size, pct0(size)],
+    [t.chart.pnl, <span className={tone(p.unrealized_pct)}>{pct(p.unrealized_pct)}</span>],
   ]
   return (
     <div className={cn("mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 border border-line px-3 py-2.5 text-[13px]", short ? "bg-down-bg" : "bg-up-bg")}>
       <Tag tone={short ? "down" : "up"}>
-        Açık {short ? "short" : "pozisyon"} · {when(p.entry_time)}
+        {short ? t.chart.openShortPosition : t.chart.openPosition} · {when(p.entry_time)}
       </Tag>
       {items.map(([k, v]) => (
         <span key={k} className="text-muted">
@@ -92,12 +94,7 @@ function PositionBar({ bot }: { bot: Bot }) {
   )
 }
 
-const RANGES: [number, string][] = [
-  [90, "3A"],
-  [180, "6A"],
-  [365, "1Y"],
-  [730, "2Y"],
-]
+const RANGES = [30, 90, 180, 365, 730]
 
 function ChartSection({
   bot,
@@ -125,21 +122,21 @@ function ChartSection({
             {legend.map((n) => (
               <span key={n} className="inline-flex items-center gap-1.5">
                 <i className={cn("inline-block w-4 border-t", n.startsWith("Kanal") ? "border-dashed" : "border-solid border-t-2", n === "Kanal alt" || n === "EMA yavaş" ? "border-muted" : n === "EMA trend" ? "border-faint" : "border-ink")} />
-                {n}
+                {t.chart.lines[n] ?? n}
               </span>
             ))}
             <span className="inline-flex items-center gap-1">
               <span className="text-up">▲</span>
-              <span className="text-down">▼</span> Canlı işlem
+              <span className="text-down">▼</span> {t.chart.liveTrade}
             </span>
-            <span className="inline-flex items-center gap-1 text-faint">▲▼ <span className="text-muted">Backtest</span></span>
+            <span className="inline-flex items-center gap-1 text-faint">▲▼ <span className="text-muted">{t.nav.backtest}</span></span>
           </div>
         }
       />
       <div className="-mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[12.5px] text-muted">{bot.description}</p>
-        <div className="inline-flex border border-line bg-paper p-0.5" role="group" aria-label="Zaman aralığı">
-          {RANGES.map(([d, label]) => (
+        <p className="text-[12.5px] text-muted">{t.bots.about[bot.strategy] ?? bot.description}</p>
+        <div className="inline-flex border border-line bg-paper p-0.5" role="group" aria-label={t.chart.range}>
+          {RANGES.map((d) => (
             <button
               key={d}
               type="button"
@@ -150,21 +147,24 @@ function ChartSection({
                 days === d ? "bg-inv text-inv-ink" : "text-muted hover:text-ink",
               )}
             >
-              {label}
+              {t.chart.ranges[d]}
             </button>
           ))}
         </div>
       </div>
       <PositionBar bot={bot} />
       {error ? (
-        <div className="grid h-[340px] place-items-center text-sm text-down sm:h-[440px]">Grafik yüklenemedi: {error.message}</div>
+        <div className="grid h-[340px] place-items-center text-sm text-down sm:h-[440px]">{t.chart.failed}
+          {error.message}</div>
       ) : (
         <div className="relative">
-          {!chart && <div className="absolute inset-0 z-10 grid place-items-center text-sm text-muted">Yükleniyor…</div>}
+          {!chart && <div className="absolute inset-0 z-10 grid place-items-center text-sm text-muted">{t.loading}</div>}
           <PriceChart data={chart} scheme={scheme} fitKey={bot.id + ":" + days} />
         </div>
       )}
-      <p className="mt-3 text-[12px] text-faint">Grafik yalnızca kapanmış mumları gösterir; sinyaller de mum kapanınca üretilir.</p>
+      <p className="mt-3 text-[12px] text-faint">
+        {t.chart.note}
+      </p>
     </Frame>
   )
 }
@@ -174,8 +174,8 @@ function Locked() {
     <div className="grid min-h-screen place-items-center px-4">
       <Frame innerClassName="max-w-sm p-8 text-center">
         <LockKeyhole className="mx-auto mb-4 size-6" />
-        <h1 className="text-xl font-semibold tracking-tight">Davet linki gerekli</h1>
-        <p className="mt-2 text-sm text-muted">Bu panel sadece davet linkiyle açılır. Linki paylaşan kişiden yeni bir link iste.</p>
+        <h1 className="text-xl font-semibold tracking-tight">{t.locked.title}</h1>
+        <p className="mt-2 text-sm text-muted">{t.locked.text}</p>
       </Frame>
     </div>
   )
@@ -195,7 +195,8 @@ export default function App() {
   const bot = bots.find((b) => b.id === selected) ?? bots.find((b) => b.position) ?? bots[0] ?? null
 
   React.useEffect(() => {
-    if (overview.data) setUpdatedAt(new Date())
+    const d = overview.data
+    if (d) setUpdatedAt(d.engine.copy && d.engine.heartbeat ? new Date(d.engine.heartbeat) : new Date())
   }, [overview.data])
   React.useEffect(() => {
     const on = () => setSelected(new URLSearchParams(location.search).get("bot"))
@@ -203,6 +204,7 @@ export default function App() {
     return () => window.removeEventListener("popstate", on)
   }, [])
 
+  const past = useBacktestMetrics(bots.map((b) => b.id))
   const id = bot ? encodeURIComponent(bot.id) : null
   const chart = usePoll<ChartData>(id && `/api/bots/${id}/chart?days=${days}`, 60_000)
   const bt = usePoll<Backtest>(id && `/api/bots/${id}/backtest`, 0)
@@ -225,12 +227,15 @@ export default function App() {
         <Hero overview={overview.data} />
 
         <section id="botlar">
-          <SectionTitle eyebrow="botlar" title="Hangi botu incelemek istersin?" />
+          <SectionTitle eyebrow={t.bots.eyebrow} title={t.bots.title} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {overview.data
-              ? bots.map((b) => <BotCard key={b.id} bot={b} active={b.id === bot?.id} onSelect={() => select(b.id)} />)
+              ? bots.map((b) => <BotCard key={b.id} bot={b} past={past[b.id]} active={b.id === bot?.id} onSelect={() => select(b.id)} />)
               : Array.from({ length: 4 }, (_, i) => <Frame key={i} innerClassName="h-[214px] animate-pulse" children={null} />)}
           </div>
+          <p className="mt-3 text-[12px] text-faint">
+            {t.bots.note}
+          </p>
         </section>
 
         {bot && (
@@ -271,9 +276,9 @@ export default function App() {
             <Logo className="size-4" /> <span className="font-semibold">Kripto Sinyal</span>
           </span>
           <span>
-            Tüm işlemler sanal bakiyeyle yapılır, gerçek emir gönderilmez. Yatırım tavsiyesi değildir. ·{" "}
+            {t.footer.text} ·{" "}
             <a href="/gizlilik" className="underline underline-offset-2 hover:text-ink">
-              Aydınlatma metni
+              {t.footer.privacy}
             </a>
           </span>
         </div>

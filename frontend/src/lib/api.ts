@@ -1,4 +1,8 @@
 // Types and fetch helpers for the FastAPI backend (cryptobot/api.py).
+import { t } from "@/lib/text"
+
+/** True in the copy on Vercel, which has no server behind it (lib/snapshot.ts). */
+export const COPY = import.meta.env.MODE === "vercel"
 
 /** Only the AI bot goes short; missing means long. */
 export type Side = "long" | "short"
@@ -24,6 +28,8 @@ export type Bot = {
   description: string
   risk_per_trade_pct: number | null
   initial_balance: number
+  /** per side, 0.001 = 0.1% */
+  fee?: number
   balance: number
   position: Position | null
   last_candle: string | null
@@ -35,7 +41,8 @@ export type Bot = {
 }
 
 export type Overview = {
-  engine: { heartbeat: string | null; online: boolean }
+  /** `copy`: this is the copy on Vercel, `heartbeat` is when the bots last sent something */
+  engine: { heartbeat: string | null; online: boolean; copy?: boolean }
   bots: Bot[]
   server_time: string
 }
@@ -124,6 +131,10 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  if (COPY) {
+    if (init?.method && init.method !== "GET") throw new ApiError(404, t.errors.closed)
+    return (await import("@/lib/snapshot")).snapshot(path) as Promise<T>
+  }
   const r = await fetch(path, {
     credentials: "same-origin",
     method: init?.method ?? "GET",
@@ -132,8 +143,8 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
   })
   if (!r.ok) {
     const body = await r.json().catch(() => ({}))
-    const detail = Array.isArray(body.detail) ? "Geçersiz bilgi" : body.detail
-    throw new ApiError(r.status, detail ?? r.statusText)
+    const detail = Array.isArray(body.detail) ? t.errors.invalid : body.detail
+    throw new ApiError(r.status, t.errors.status(r.status) ?? detail ?? r.statusText)
   }
   return r.json() as Promise<T>
 }

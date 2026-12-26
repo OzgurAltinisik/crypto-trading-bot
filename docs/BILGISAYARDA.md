@@ -2,7 +2,9 @@
 
 Bot ve site **senin Windows bilgisayarında** çalışır; Cloudflare'in ücretsiz tüneli siteye internetten `https://xxxx.trycloudflare.com` adresiyle ulaşılmasını sağlar. Modem ayarı veya port açmak gerekmez.
 
-> Bu yöntem **deneme** içindir. Bilgisayar kapanırsa, uykuya geçerse ya da internet kesilirse site kapanır ve bot işlem kaçırabilir. Adres her başlatmada değişir. Kalıcı kullanım için [KURULUM.md](KURULUM.md) (VPS).
+> Bu yöntem **deneme** içindir. Bilgisayar kapanırsa, uykuya geçerse ya da internet kesilirse site kapanır ve bot işlem kaçırabilir. Adres her başlatmada değişir. Kalıcı kullanım için [ORACLE.md](ORACLE.md) (ücretsiz sunucu) ya da [KURULUM.md](KURULUM.md) (kiralık sunucu).
+>
+> **Sitenin Vercel'de bir kopyası varsa** (`.env`'de `SITE_URL` ve `SITE_KEY`) tünel açılmaz: adres hep aynıdır, site bilgisayar kapalıyken de son sonuçlarla açık kalır. Botlar ve Telegram yine bilgisayara bağlıdır. Kurulumu README'de, "A copy of the site on Vercel".
 
 ## Gerekenler (bir kez)
 

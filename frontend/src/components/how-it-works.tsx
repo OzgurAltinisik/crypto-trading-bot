@@ -1,5 +1,6 @@
 import InkOrbitFeatures from "@/components/ui/ink-orbit-features"
 import type { Backtest } from "@/lib/api"
+import { t } from "@/lib/text"
 
 const DIAMOND = "M12 2.5 21.5 12 12 21.5 2.5 12zM12 7.5 7.5 12 12 16.5 16.5 12z"
 
@@ -23,31 +24,24 @@ export function HowItWorks({ bt, botLabel }: { bt: Backtest | null; botLabel: st
         theme="auto"
         brand="Kripto Sinyal"
         markPath={DIAMOND}
-        team={["Sen · panelde", "Arkadaş · BTC grafiğinde", "Arkadaş · ETH'yi izliyor", "Arkadaş · backtest'e bakıyor", "Arkadaş · çevrimdışı"]}
-        tag="Nasıl çalışır"
-        title={"Tek motor,\n*herkes için* aynı veri"}
-        collaboration={{
-          title: "Davet linkiyle paylaşılan panel",
-          description: "Linki gönderdiğin herkes aynı sinyalleri, açık pozisyonları ve sonuçları canlı görür. Kimse ayar değiştiremez.",
-        }}
-        reports={{
-          title: "Her karar kayıt altında",
-          description: "Motor her mum kapandığında karar verir. Her sinyal ve işlem veritabanına yazılır, Telegram'a bildirilir.",
-          label: "İŞLEM #",
-        }}
+        team={t.how.team}
+        tag={t.how.tag}
+        title={t.how.title}
+        collaboration={t.how.open}
+        reports={t.how.record}
         integrations={{
-          title: "Bağlı servisler",
-          description: "Binance'ten canlı fiyat, Telegram bildirimleri, SQLite kayıt ve bu panel. API anahtarı gerekmez, emir gönderilmez.",
-          tools: ["Binance", "Telegram", "SQLite", "Panel"],
-          syncingLabel: "senkron · ",
-          idleLabel: "4 bağlı",
+          title: t.how.services.title,
+          description: t.how.services.description,
+          tools: ["Binance", "Telegram", "SQLite", t.how.services.panel],
+          syncingLabel: t.how.services.syncing,
+          idleLabel: t.how.services.idle,
         }}
         insights={{
-          title: "Backtest ile sınandı",
-          description: `${botLabel} botunun 2024'ten bu yana aylık bakiyesi, gerçek geçmiş veriyle. Tahmin değildir; geçmiş performans gelecek için garanti değildir.`,
+          title: t.how.tested.title,
+          description: t.how.tested.description(botLabel),
           values: values.length > 2 ? values : [10, 10, 10],
           forecastFrom: null,
-          pointLabel: "ay ",
+          pointLabel: t.how.tested.month,
         }}
       />
     </div>

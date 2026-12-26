@@ -1,7 +1,8 @@
-﻿# Botu ve siteyi bu bilgisayarda başlatır ve Cloudflare Tunnel ile internete açar.
+﻿# Botu ve siteyi bu bilgisayarda başlatır.
 #   Çift tıkla: scripts\windows\baslat.bat      Durdurmak: bu pencerede Ctrl+C
 #
-# - Ücretsiz "quick tunnel" her başlatmada YENİ bir https://xxxx.trycloudflare.com adresi verir.
+# - .env'de SITE_URL varsa sitenin Vercel'de sabit adresli bir kopyası vardır: bot sonuçları oraya gönderir, tünel açılmaz.
+# - Yoksa site Cloudflare Tunnel ile açılır; ücretsiz "quick tunnel" her başlatmada YENİ bir https://xxxx.trycloudflare.com adresi verir.
 # - Pencere açık kaldığı sürece bilgisayar uykuya geçmez (ayarlarına dokunulmaz).
 param([int]$Port = 8000)
 $ErrorActionPreference = "Stop"
@@ -12,7 +13,8 @@ $Python = Join-Path $Root ".venv\Scripts\python.exe"
 if (-not (Test-Path $Python)) { Write-Host "Önce kurulumu çalıştır: scripts\windows\kurulum.bat" -ForegroundColor Red; exit 1 }
 if (-not (Test-Path "cryptobot\web\dist\index.html")) { Write-Host "Arayüz derlenmemiş: scripts\windows\kurulum.bat" -ForegroundColor Red; exit 1 }
 if (-not (Test-Path ".env")) { Write-Host ".env yok: scripts\windows\kurulum.bat" -ForegroundColor Red; exit 1 }
-if (-not (Get-Command cloudflared -ErrorAction SilentlyContinue)) {
+$Site = Select-String -Path ".env" -Pattern '^\s*SITE_URL\s*=\s*(https://\S+)' | Select-Object -First 1 | ForEach-Object { $_.Matches[0].Groups[1].Value }
+if (-not $Site -and -not (Get-Command cloudflared -ErrorAction SilentlyContinue)) {
     Write-Host "cloudflared yok. Kur: winget install --id Cloudflare.cloudflared" -ForegroundColor Red; exit 1
 }
 
@@ -64,39 +66,48 @@ for ($i = 0; $i -lt 60 -and -not (Test-Internet); $i++) {
     Start-Sleep -Seconds 5
 }
 
-Write-Host "==> Cloudflare tüneli açılıyor..." -ForegroundColor Cyan
-$tunnel = Start-Process cloudflared -ArgumentList @("tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:$Port", "--logfile", $TunnelLog) `
-    -WindowStyle Hidden -PassThru
-
-$url = $null
-for ($i = 0; $i -lt 60 -and -not $url; $i++) {
-    Start-Sleep -Seconds 1
-    if (Test-Path $TunnelLog) {
-        $m = Select-String -Path $TunnelLog -Pattern "https://[a-z0-9-]+\.trycloudflare\.com" | Select-Object -First 1
-        if ($m) { $url = $m.Matches[0].Value }
-    }
-}
-Write-Host ""
-if ($url) {
-    try { Set-Clipboard -Value $url } catch {}
-    Write-Host "  Site adresi (panoya kopyalandı):" -ForegroundColor Green
-    Write-Host "  $url" -ForegroundColor Green
+$tunnel = $null
+if ($Site) {
+    $url = $Site
+    Write-Host ""
+    Write-Host "  Site: $Site" -ForegroundColor Green
+    Write-Host "  Bilgisayar kapalıyken de açık kalır; bot her 4 saatlik mumdan sonra günceller." -ForegroundColor Green
+    Write-Host "  Bu bilgisayarda: http://localhost:$Port"
 } else {
-    # site internete açılamadı diye bot durmasın
-    $url = "http://localhost:$Port"
-    Write-Host "  Tünel adresi alınamadı (ayrıntı: $TunnelLog)." -ForegroundColor Yellow
-    Write-Host "  Bot yine de çalışıyor; site yalnız bu bilgisayarda: $url" -ForegroundColor Yellow
+    Write-Host "==> Cloudflare tüneli açılıyor..." -ForegroundColor Cyan
+    $tunnel = Start-Process cloudflared -ArgumentList @("tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:$Port", "--logfile", $TunnelLog) `
+        -WindowStyle Hidden -PassThru
+
+    $url = $null
+    for ($i = 0; $i -lt 60 -and -not $url; $i++) {
+        Start-Sleep -Seconds 1
+        if (Test-Path $TunnelLog) {
+            $m = Select-String -Path $TunnelLog -Pattern "https://[a-z0-9-]+\.trycloudflare\.com" | Select-Object -First 1
+            if ($m) { $url = $m.Matches[0].Value }
+        }
+    }
+    Write-Host ""
+    if ($url) {
+        try { Set-Clipboard -Value $url } catch {}
+        Write-Host "  Site adresi (panoya kopyalandı):" -ForegroundColor Green
+        Write-Host "  $url" -ForegroundColor Green
+    } else {
+        # site internete açılamadı diye bot durmasın
+        $url = "http://localhost:$Port"
+        Write-Host "  Tünel adresi alınamadı (ayrıntı: $TunnelLog)." -ForegroundColor Yellow
+        Write-Host "  Bot yine de çalışıyor; site yalnız bu bilgisayarda: $url" -ForegroundColor Yellow
+    }
 }
 $env:PUBLIC_URL = $url          # Telegram mesajlarındaki linkler bu adresi kullanır
 Write-Host ""
 Write-Host "  Bu pencereyi KAPATMA. Durdurmak için Ctrl+C." -ForegroundColor Yellow
-Write-Host "  Not: adres her başlatmada değişir; arkadaşlarına yenisini gönder." -ForegroundColor Yellow
+if (-not $Site) { Write-Host "  Not: adres her başlatmada değişir; arkadaşlarına yenisini gönder." -ForegroundColor Yellow }
 Write-Host ""
 
 try {
     & $Python -m cryptobot all --port $Port
 } finally {
     Write-Host "==> Kapatılıyor..." -ForegroundColor Cyan
-    Stop-Process -Id $tunnel.Id -ErrorAction SilentlyContinue
+    if ($tunnel) { Stop-Process -Id $tunnel.Id -ErrorAction SilentlyContinue }
     [void][Win32.Power]::SetThreadExecutionState([uint32]"0x80000000")
 }

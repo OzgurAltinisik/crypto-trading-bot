@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 import pandas as pd
 
 from .account import Event, PaperAccount
-from .alerts import REASONS_TR, EmailSender, OutboxSender, queue_trade_alerts
+from .alerts import REASONS_TR, EmailSender, OutboxSender, queue_trade_alerts, site_url
 from .config import AppConfig, BotConfig
 from .data import fetch_closed_candles, make_exchange, timeframe_ms, with_retry
 from .notifier import TelegramNotifier
@@ -35,8 +35,8 @@ def fmt_price(p: float) -> str:
 
 
 def with_link(text: str) -> str:
-    """Append a link to the dashboard (PUBLIC_URL, without the invite key)."""
-    url = os.getenv("PUBLIC_URL")
+    """Append a link to the website (without the invite key)."""
+    url = site_url()
     return text + (f'\n<a href="{html.escape(url)}">Paneli aç</a>' if url else "")
 
 

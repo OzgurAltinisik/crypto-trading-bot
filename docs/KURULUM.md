@@ -1,6 +1,6 @@
 # Sunucuya kurulum (Hetzner + Docker)
 
-> Önce kendi bilgisayarında denemek için: [BILGISAYARDA.md](BILGISAYARDA.md)
+> Önce kendi bilgisayarında denemek için: [BILGISAYARDA.md](BILGISAYARDA.md) · Oracle'ın ücretsiz sunucusu için: [ORACLE.md](ORACLE.md)
 
 Bu rehber botları ve siteyi bir Ubuntu sunucusunda 7/24 çalıştırır. **Sunucuyu sadece sen kurarsın.** Kullanıcılar hiçbir şey kurmaz: siteye girerler, isterlerse e-posta ya da Telegram ile bildirime abone olurlar.
 

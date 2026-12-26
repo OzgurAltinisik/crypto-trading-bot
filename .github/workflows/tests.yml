@@ -32,11 +32,16 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - run: npm test
       - run: npm run build
+      - run: npm run build:vercel
 
   docker:
-    # the image a server would run: does it build, start and serve the website?
-    runs-on: ubuntu-latest
+    # the image a server would run: does it build, start and serve the website? Oracle's free server has an Arm processor.
+    strategy:
+      matrix:
+        machine: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7

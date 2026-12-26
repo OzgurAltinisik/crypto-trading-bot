@@ -3,6 +3,7 @@ import React from "react"
 
 import { Frame, SectionTitle } from "@/components/frame"
 import { api, type Events, type SiteConfig } from "@/lib/api"
+import { t } from "@/lib/text"
 import { cn } from "@/lib/utils"
 
 /* ------------------------------------------------------------ shared inputs */
@@ -19,7 +20,7 @@ export function BotPicker({
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id])
   return (
     <fieldset>
-      <legend className="mb-2 text-[13px] font-medium">Hangi botlar?</legend>
+      <legend className="mb-2 text-[13px] font-medium">{t.alerts.whichBots}</legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {bots.map((b) => {
           const on = value.includes(b.id)
@@ -49,12 +50,12 @@ export function BotPicker({
 
 export function EventsPicker({ value, onChange }: { value: Events; onChange: (v: Events) => void }) {
   const options: [Events, string, string][] = [
-    ["all", "Alım + satım", "Pozisyon açılınca ve kapanınca"],
-    ["entry", "Sadece alımlar", "Sadece bot işleme girince"],
+    ["all", t.alerts.all[0], t.alerts.all[1]],
+    ["entry", t.alerts.entry[0], t.alerts.entry[1]],
   ]
   return (
     <fieldset>
-      <legend className="mb-2 text-[13px] font-medium">Ne zaman haber verelim?</legend>
+      <legend className="mb-2 text-[13px] font-medium">{t.alerts.when}</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {options.map(([v, title, sub]) => (
           <label
@@ -97,12 +98,12 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
   const emailOn = config?.email_enabled ?? false
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!bots.length) return setState({ kind: "error", message: "En az bir bot seç." })
-    if (!consent) return setState({ kind: "error", message: "Devam etmek için aydınlatma metnini onayla." })
+    if (!bots.length) return setState({ kind: "error", message: t.alerts.pickBot })
+    if (!consent) return setState({ kind: "error", message: t.alerts.pickConsent })
     setState({ kind: "sending" })
     try {
       const r = await api<{ message: string }>("/api/subscriptions", { method: "POST", body: { email, bots, events, website } })
-      setState({ kind: "done", message: r.message })
+      setState({ kind: "done", message: t.alerts.sent ?? r.message })
     } catch (err) {
       setState({ kind: "error", message: (err as Error).message })
     }
@@ -113,7 +114,7 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
 
   return (
     <section id="bildirim">
-      <SectionTitle eyebrow="bildirim" title="Bot işleme girince haberin olsun" />
+      <SectionTitle eyebrow={t.alerts.eyebrow} title={t.alerts.title} />
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <Frame innerClassName="p-4 sm:p-6">
           <div className="mb-5 flex items-start gap-3">
@@ -121,8 +122,8 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
               <Mail className="size-4" />
             </span>
             <div>
-              <h3 className="text-[15px] font-semibold">E-posta ile</h3>
-              <p className="text-[13px] text-muted">Hesap yok, şifre yok. Onay linkine tıklarsın, istediğin zaman tek tıkla çıkarsın.</p>
+              <h3 className="text-[15px] font-semibold">{t.alerts.byMail}</h3>
+              <p className="text-[13px] text-muted">{t.alerts.byMailText}</p>
             </div>
           </div>
 
@@ -130,10 +131,10 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
             <div className="flex items-start gap-3 border border-line bg-up-bg p-4 text-[14px]">
               <Check className="mt-0.5 size-4 shrink-0 text-up" />
               <div>
-                <b>Neredeyse tamam!</b>
+                <b>{t.alerts.almost}</b>
                 <p className="mt-1 text-muted">{state.message}</p>
                 <button type="button" className="mt-3 text-[13px] underline underline-offset-2" onClick={() => setState({ kind: "idle" })}>
-                  Başka bir adres ekle
+                  {t.alerts.another}
                 </button>
               </div>
             </div>
@@ -141,7 +142,7 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
             <form onSubmit={submit} className="grid gap-5" noValidate>
               <div>
                 <label htmlFor="sub-email" className="mb-2 block text-[13px] font-medium">
-                  E-posta adresin
+                  {t.alerts.address}
                 </label>
                 <input
                   id="sub-email"
@@ -149,7 +150,7 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
                   required
                   autoComplete="email"
                   inputMode="email"
-                  placeholder="ornek@gmail.com"
+                  placeholder={t.alerts.placeholder}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={!emailOn}
@@ -174,16 +175,16 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
               <label className="flex cursor-pointer items-start gap-2.5 text-[12.5px] text-muted select-none">
                 <input type="checkbox" className="mt-0.5 size-3.5 accent-[var(--ink)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
                 <span>
-                  E-posta adresimin sadece bot bildirimleri için kullanılacağını belirten{" "}
-                  <a href="/gizlilik" className="text-ink underline underline-offset-2">
-                    aydınlatma metnini
-                  </a>{" "}
-                  okudum. Bildirimler yatırım tavsiyesi değildir.
+                  {t.alerts.consent((s) => (
+                    <a href="/gizlilik" className="text-ink underline underline-offset-2">
+                      {s}
+                    </a>
+                  ))}
                 </span>
               </label>
 
               {state.kind === "error" && <p className="text-[13px] text-down">{state.message}</p>}
-              {!emailOn && <p className="text-[13px] text-muted">E-posta bildirimleri şu an kapalı. Telegram ile abone olabilirsin.</p>}
+              {!emailOn && <p className="text-[13px] text-muted">{t.alerts.mailOff}</p>}
 
               <button
                 type="submit"
@@ -191,7 +192,7 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
                 className="inline-flex items-center justify-center gap-2 bg-inv px-4 py-3 text-[14px] font-semibold text-inv-ink transition-opacity hover:opacity-90 disabled:opacity-50 sm:justify-self-start"
               >
                 <BellRing className="size-4" />
-                {state.kind === "sending" ? "Gönderiliyor…" : "Bildirimleri aç"}
+                {state.kind === "sending" ? t.alerts.sending : t.alerts.turnOn}
               </button>
             </form>
           )}
@@ -203,8 +204,8 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
               <Send className="size-4" />
             </span>
             <div>
-              <h3 className="text-[15px] font-semibold">Telegram ile</h3>
-              <p className="text-[13px] text-muted">Anında gelir, e-posta gerekmez.</p>
+              <h3 className="text-[15px] font-semibold">{t.alerts.byTelegram}</h3>
+              <p className="text-[13px] text-muted">{t.alerts.byTelegramText}</p>
             </div>
           </div>
           {config?.telegram_bot ? (
@@ -213,7 +214,7 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
                 <li className="flex gap-3">
                   <span className="font-mono text-faint">01</span>
                   <span>
-                    Botu aç:{" "}
+                    {t.alerts.step1}{" "}
                     <a className="font-semibold underline underline-offset-2" href={`https://t.me/${config.telegram_bot}`} target="_blank" rel="noreferrer">
                       @{config.telegram_bot}
                     </a>
@@ -222,15 +223,17 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
                 <li className="flex gap-3">
                   <span className="font-mono text-faint">02</span>
                   <span>
-                    Yaz: <code className="bg-card px-1.5 py-0.5 font-mono text-[12.5px]">/abone btc</code> ya da{" "}
-                    <code className="bg-card px-1.5 py-0.5 font-mono text-[12.5px]">/abone hepsi</code>
+                    {t.alerts.step2} <code className="bg-card px-1.5 py-0.5 font-mono text-[12.5px]">{t.alerts.words.btc}</code> {t.alerts.or}{" "}
+                    <code className="bg-card px-1.5 py-0.5 font-mono text-[12.5px]">{t.alerts.words.all}</code>
                   </span>
                 </li>
                 <li className="flex gap-3">
                   <span className="font-mono text-faint">03</span>
                   <span>
-                    Sadece alımlar için sona <code className="bg-card px-1.5 py-0.5 font-mono text-[12.5px]">alim</code> ekle; durdurmak için{" "}
-                    <code className="bg-card px-1.5 py-0.5 font-mono text-[12.5px]">/iptal</code>
+                    {t.alerts.step3(
+                      <code className="bg-card px-1.5 py-0.5 font-mono text-[12.5px]">{t.alerts.words.entry}</code>,
+                      <code className="bg-card px-1.5 py-0.5 font-mono text-[12.5px]">{t.alerts.words.stop}</code>,
+                    )}
                   </span>
                 </li>
               </ol>
@@ -240,11 +243,11 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
                 rel="noreferrer"
                 className="mt-6 inline-flex items-center justify-center gap-2 border border-ink px-4 py-2.5 text-[14px] font-semibold hover:bg-raise sm:mt-auto sm:justify-self-start"
               >
-                <Send className="size-4" /> Telegram'da aç
+                <Send className="size-4" /> {t.alerts.openTelegram}
               </a>
             </>
           ) : (
-            <p className="text-[13px] text-muted">Telegram botu yakında.</p>
+            <p className="text-[13px] text-muted">{t.alerts.soon}</p>
           )}
         </Frame>
       </div>
@@ -254,29 +257,18 @@ export function SubscribeSection({ config, defaultBot }: { config: SiteConfig | 
 
 /* ------------------------------------------------------------ telegram only */
 
-const COMMANDS: [string, string][] = [
-  ["/abone btc", "BTC botu işleme girince ve çıkınca haber ver"],
-  ["/abone ai", "Kendi kendine öğrenen modelin işlemlerini al"],
-  ["/abone hepsi", "Bütün botlardan haber al"],
-  ["/abone eth alim", "Sadece alımlarda haber ver"],
-  ["/durum btc", "BTC botu şu an ne durumda?"],
-  ["/durum", "Bütün botların durumu"],
-  ["/iptal btc · /iptal", "Bir botu ya da hepsini durdur"],
-]
-
 function TelegramOnly({ bot }: { bot: string | null }) {
   return (
     <section id="bildirim">
-      <SectionTitle eyebrow="bildirim" title="Bot işleme girince Telegram'dan haberin olsun" />
+      <SectionTitle eyebrow={t.alerts.eyebrow} title={t.alerts.titleTelegram} />
       <Frame innerClassName="grid gap-8 p-5 sm:p-7 lg:grid-cols-[1fr_1.2fr]">
         <div className="flex flex-col">
           <span className="mb-4 grid size-10 place-items-center bg-inv text-inv-ink">
             <Send className="size-5" />
           </span>
-          <h3 className="text-[22px] font-medium tracking-[-0.02em]">Hesap yok, form yok.</h3>
+          <h3 className="text-[22px] font-medium tracking-[-0.02em]">{t.alerts.noForm}</h3>
           <p className="mt-2 max-w-md text-[14.5px] leading-relaxed text-muted">
-            Telegram botunu aç, takip etmek istediğin coini yaz. Bot işleme girdiği an telefonuna bildirim gelir. İstediğin zaman{" "}
-            <code className="bg-card px-1.5 py-0.5 font-mono text-[12.5px] text-ink">/iptal</code> yazıp durdurursun.
+            {t.alerts.telegramText(<code className="bg-card px-1.5 py-0.5 font-mono text-[12.5px] text-ink">{t.alerts.words.stop}</code>)}
           </p>
           {bot ? (
             <a
@@ -285,23 +277,23 @@ function TelegramOnly({ bot }: { bot: string | null }) {
               rel="noreferrer"
               className="mt-6 inline-flex items-center justify-center gap-2 self-start bg-inv px-5 py-3 text-[15px] font-semibold text-inv-ink hover:opacity-90"
             >
-              <Send className="size-4" /> @{bot} botunu aç
+              <Send className="size-4" /> {t.alerts.openBot(bot)}
             </a>
           ) : (
-            <p className="mt-6 text-[13px] text-muted">Telegram botu yakında.</p>
+            <p className="mt-6 text-[13px] text-muted">{t.alerts.soon}</p>
           )}
           <p className="mt-auto pt-6 text-[12px] text-faint">
-            Sadece Telegram sohbet kimliğin saklanır.{" "}
+            {t.alerts.stored}{" "}
             <a href="/gizlilik" className="underline underline-offset-2 hover:text-ink">
-              Aydınlatma metni
+              {t.footer.privacy}
             </a>{" "}
-            · Bildirimler yatırım tavsiyesi değildir.
+            · {t.alerts.noAdvice}
           </p>
         </div>
         <div>
-          <div className="mb-2 font-mono text-[11px] tracking-[0.06em] text-faint">komutlar</div>
+          <div className="mb-2 font-mono text-[11px] tracking-[0.06em] text-faint">{t.alerts.commandsTitle}</div>
           <ul className="divide-y divide-line border border-line bg-paper">
-            {COMMANDS.map(([cmd, desc]) => (
+            {t.alerts.commands.map(([cmd, desc]) => (
               <li key={cmd} className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <code className="font-mono text-[13px] font-medium text-ink">{cmd}</code>
                 <span className="text-[13px] text-muted sm:text-right">{desc}</span>

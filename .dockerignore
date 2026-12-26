@@ -7,6 +7,9 @@ data
 **/*.pyc
 .pytest_cache
 frontend/node_modules
+frontend/dist
+**/.env*
+**/.vercel
 cryptobot/web/dist
 screenshots
 tests

@@ -156,3 +156,21 @@ def test_shorts_and_names_in_telegram_and_percentages(tmp_path):
     assert "BTC AI (4h)" in t.respond("abone", ["ai"], "7") and storage.get_subscriber("telegram", "7")["bots"] == ["btc_ai"]
     assert t._resolve(["btc"]) == ["btc_d"]
     assert "SHORT" in t.respond("pozisyonlar", ["ai"]) and "+9.91%" in t.respond("durum", ["ai"])
+
+
+def test_the_reason_and_the_notes_exist_in_english(tmp_path, eager):
+    from cryptobot.ai_bot import reason
+    m = market()
+    w = next(t for t in expected(m).itertuples() if t.end - t.start > BAR and t.why == "stop")
+    pc = Pc(tmp_path, m, w.start - BAR + 30)
+    pc.at(pc.now)
+    pc.storage.upsert_subscriber("telegram", "5", "tok", ["btc_ai"], "all", confirmed=True)
+    pc.storage.set_chat_lang("5", "en")
+    pc.at(w.start + 1)
+    pc.at(w.end + 200)
+    with pc.storage._conn() as c:
+        sent = [r["body_text"] for r in c.execute("SELECT body_text FROM outbox ORDER BY id")]
+    assert "opened" in sent[0] and "Why: a " in sent[0] and "If the stop is hit" in sent[0] and "closed" in sent[1] and "Late news" in sent[1]
+    assert not set("\u00e7\u011f\u0131\u00f6\u015f\u00fc\u0130") & set("".join(sent))
+    row = {"age": 5.4, "swept": 1, "trend": "none", "follow": False}
+    assert reason(row, "en") == "a 5-day-old high was broken, bets on a turn back; no clear trend"
