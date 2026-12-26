@@ -159,7 +159,8 @@ Every push to `main` runs the tests, builds the dashboard and starts the Docker 
 - backtest metrics with an equity curve against buy & hold,
 - the latest signals and the trade history,
 - whether the engine is running (heartbeat),
-- `/sinav`: strategies from YouTube videos, rebuilt with the same rules and split at the day of the video: what they earned before it and what after.
+- `/alistirma`: practice on charts of twelve coins from the past, with name, date and price hidden: pick a side, drag the stop and the target, see the result at once and how it compares with a coin toss (candles come straight from Binance, the score stays in the browser),
+- `/sinav` (not in the menu): strategies from YouTube videos, rebuilt with the same rules and split at the day of the video: what they earned before it and what after.
 
 Build the frontend once (and after every UI change):
 
@@ -190,6 +191,8 @@ npx vercel env add SITE_KEY production                                       # a
 npx vercel deploy --prod
 cd .. && python -m cryptobot publish                                         # the first data; later the bots do it themselves
 ```
+
+The copy also has `/tahmin`, the chart of the day: one question a day, the same for everyone (will BTC rise or fall in the 24 hours after the next daily close?), and a score of the visitor, the crowd, the self-learning bot and a coin toss. Votes are kept in a free Upstash Redis (Vercel dashboard, Storage; it sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`), the results are read from Binance's daily candles. To work on the copy: `npm run dev -- --mode vercel` in `frontend/`, votes then go to `.votes.json`.
 
 **Bots on Oracle's free server, 24/7:** [docs/ORACLE.md](docs/ORACLE.md) (in Turkish).
 
@@ -232,6 +235,7 @@ cryptobot/
 frontend/         React + TypeScript + Tailwind dashboard (Vite)
   src/components/ui/   shadcn-style UI components (ink-orbit-features)
   src/components/      dashboard sections (bot cards, charts, backtest, trades)
+  api/, server/        the few functions of the copy on Vercel: what the bots send, the votes of the chart of the day
 config/bots.yaml  bot definitions
 config/optimize.yaml  walk-forward experiments
 research/         the experiments behind the self-learning model

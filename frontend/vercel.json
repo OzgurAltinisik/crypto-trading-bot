@@ -7,7 +7,7 @@
   "git": { "deploymentEnabled": false },
   "rewrites": [
     { "source": "/veri/:dosya", "destination": "https://b3x3at8yomyqi6ca.public.blob.vercel-storage.com/veri/:dosya" },
-    { "source": "/(sinav|gizlilik|abonelik)", "destination": "/index.html" }
+    { "source": "/(sinav|gizlilik|abonelik|tahmin|alistirma)", "destination": "/index.html" }
   ],
   "headers": [
     {

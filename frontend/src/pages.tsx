@@ -4,11 +4,11 @@ import React from "react"
 import { Frame } from "@/components/frame"
 import { LangSwitch, Logo } from "@/components/header"
 import { BotPicker, EventsPicker } from "@/components/subscribe"
-import { api, COPY, type Events, type SiteConfig, type Subscription } from "@/lib/api"
+import { api, DAILY, type Events, type SiteConfig, type Subscription } from "@/lib/api"
 import { t } from "@/lib/text"
 
-export function Shell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
-  const width = wide ? "max-w-[980px]" : "max-w-[760px]"
+export function Shell({ children, wide = false }: { children: React.ReactNode; wide?: boolean | "full" }) {
+  const width = wide === "full" ? "max-w-[1180px]" : wide ? "max-w-[980px]" : "max-w-[760px]"
   return (
     <>
       <header className="border-b border-line bg-paper/85 backdrop-blur-md">
@@ -21,8 +21,8 @@ export function Shell({ children, wide = false }: { children: React.ReactNode; w
           </a>
           <span className="flex items-center gap-4">
             <LangSwitch />
-            <a href="/" className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
-              <ArrowLeft className="size-3.5" /> {t.nav.back}
+            <a href="/" aria-label={t.nav.back} className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
+              <ArrowLeft className="size-4 sm:size-3.5" /> <span className="hidden sm:inline">{t.nav.back}</span>
             </a>
           </span>
         </div>
@@ -183,7 +183,7 @@ export function PrivacyPage() {
     api<SiteConfig>("/api/config").then(setConfig).catch(() => {})
   }, [])
   const contact = config?.contact_email
-  const sections = t.privacy.sections({ email: config?.email_enabled ?? false, copy: COPY })
+  const sections = t.privacy.sections({ email: config?.email_enabled ?? false, daily: DAILY })
   const rights = sections.length - 2 // the contact address belongs to the part about the visitor's rights
   return (
     <Shell>

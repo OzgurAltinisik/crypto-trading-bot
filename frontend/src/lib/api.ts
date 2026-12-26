@@ -3,6 +3,8 @@ import { t } from "@/lib/text"
 
 /** True in the copy on Vercel, which has no server behind it (lib/snapshot.ts). */
 export const COPY = import.meta.env.MODE === "vercel"
+/** The chart of the day (/tahmin) needs a store for its votes. */
+export const DAILY = __VOTES__
 
 /** Only the AI bot goes short; missing means long. */
 export type Side = "long" | "short"

@@ -35,7 +35,7 @@ def test_api(setup):  # noqa: F811
     d = c.get("/api/exams").json()
     assert [e["id"] for e in d] == [e.id for e in EXAMS]
     assert d[0]["until"] > 0 and len(d[0]["series"]) > 5 and d[-1]["verdict"] == "unclear"
-    assert c.get("/sinav").status_code in (200, 503)
+    assert c.get("/sinav").status_code in (200, 503) and c.get("/alistirma").status_code in (200, 503)
 
 
 def test_every_exam_has_an_english_text_on_the_website():

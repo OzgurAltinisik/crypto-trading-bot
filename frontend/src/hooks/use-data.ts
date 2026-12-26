@@ -2,8 +2,8 @@ import React from "react"
 
 import { api, ApiError, type Backtest, type Metrics } from "@/lib/api"
 
-/** Fetch `path` now and every `everyMs` (paused while the tab is hidden). */
-export function usePoll<T>(path: string | null, everyMs: number) {
+/** Fetch `path` now and every `everyMs` (paused while the tab is hidden). `get` must be the same function on every call. */
+export function usePoll<T>(path: string | null, everyMs: number, get: (path: string) => Promise<T> = api) {
   const [data, setData] = React.useState<T | null>(null)
   const [error, setError] = React.useState<ApiError | Error | null>(null)
   const [loading, setLoading] = React.useState(false)
@@ -15,7 +15,7 @@ export function usePoll<T>(path: string | null, everyMs: number) {
       if (document.hidden) return
       setLoading(true)
       try {
-        const d = await api<T>(path)
+        const d = await get(path)
         if (alive) {
           setData(d)
           setError(null)

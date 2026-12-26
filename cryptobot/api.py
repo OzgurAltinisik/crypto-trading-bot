@@ -396,6 +396,7 @@ def create_app(config: AppConfig, exchange=None, dashboard_key: Optional[str] = 
     @app.get("/abonelik", include_in_schema=False)
     @app.get("/gizlilik", include_in_schema=False)
     @app.get("/sinav", include_in_schema=False)
+    @app.get("/alistirma", include_in_schema=False)
     @app.get("/", include_in_schema=False)
     def index():
         page = DIST_DIR / "index.html"

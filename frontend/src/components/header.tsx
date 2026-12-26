@@ -1,6 +1,6 @@
 import { Activity, BellRing, CircleOff } from "lucide-react"
 
-import type { Overview } from "@/lib/api"
+import { DAILY, type Overview } from "@/lib/api"
 import { ago } from "@/lib/format"
 import { lang, locale, switchLang } from "@/lib/lang"
 import { t } from "@/lib/text"
@@ -45,30 +45,31 @@ export function Header({ overview, error, updatedAt }: { overview: Overview | nu
             <Logo className="size-4.5" />
           </span>
           <span className="leading-tight">
-            <span className="block text-[15px] font-semibold tracking-tight">Kripto Sinyal</span>
-            <span className="hidden font-mono text-[10.5px] sm:block tracking-[0.06em] text-faint">paper trading · binance</span>
+            <span className="block text-[15px] font-semibold tracking-tight sm:whitespace-nowrap">Kripto Sinyal</span>
+            <span className="hidden font-mono text-[10.5px] whitespace-nowrap tracking-[0.06em] text-faint sm:block lg:hidden xl:block">paper trading · binance</span>
           </span>
         </a>
-        <nav className="hidden items-center gap-6 text-[13px] text-muted md:flex">
+        <nav className="hidden items-center gap-4 text-[13px] whitespace-nowrap text-muted lg:flex xl:gap-6">
           <a className="hover:text-ink" href="#botlar">{t.nav.bots}</a>
           <a className="hover:text-ink" href="#grafik">{t.nav.chart}</a>
           <a className="hover:text-ink" href="#backtest">{t.nav.backtest}</a>
           <a className="hover:text-ink" href="#islemler">{t.nav.trades}</a>
           <a className="hover:text-ink" href="#nasil">{t.nav.how}</a>
-          <a className="hover:text-ink" href="/sinav">{t.nav.exams}</a>
+          <a className="hover:text-ink" href="/alistirma">{t.nav.practice}</a>
+          {DAILY && <a className="hover:text-ink" href="/tahmin">{t.nav.daily}</a>}
         </nav>
         <div className="flex items-center gap-2 sm:gap-3">
           <LangSwitch />
           <a
             href="#bildirim"
-            className="inline-flex items-center gap-1.5 bg-inv px-2.5 py-1.5 text-[12.5px] font-semibold text-inv-ink hover:opacity-90"
+            className="inline-flex items-center gap-1.5 bg-inv px-2.5 py-1.5 text-[12.5px] font-semibold whitespace-nowrap text-inv-ink hover:opacity-90"
           >
             <BellRing className="size-3.5" />
             <span className="hidden sm:inline">{t.nav.alerts}</span>
           </a>
           <span
             className={cn(
-              "inline-flex items-center gap-2 border px-2.5 py-1 text-[12.5px] font-medium",
+              "inline-flex items-center gap-2 border px-2.5 py-1 text-[12.5px] font-medium sm:whitespace-nowrap",
               error ? "border-down/40 text-down" : online ? "border-line text-soft" : "border-down/40 text-down",
             )}
             title={
@@ -103,7 +104,7 @@ export function Header({ overview, error, updatedAt }: { overview: Overview | nu
             )}
           </span>
           {updatedAt && (
-            <span className="hidden font-mono text-[11px] text-faint sm:inline">
+            <span className="hidden font-mono text-[11px] text-faint sm:inline lg:hidden xl:inline">
               {updatedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
             </span>
           )}

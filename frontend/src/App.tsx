@@ -1,4 +1,4 @@
-import { BellRing, LockKeyhole } from "lucide-react"
+import { ArrowRight, BellRing, LockKeyhole } from "lucide-react"
 import React from "react"
 
 import { SignalsPanel, TradesTable } from "@/components/activity"
@@ -10,7 +10,7 @@ import { HowItWorks } from "@/components/how-it-works"
 import { PriceChart } from "@/components/price-chart"
 import { SubscribeSection } from "@/components/subscribe"
 import { useBacktestMetrics, usePoll, useScheme } from "@/hooks/use-data"
-import { ApiError, type Backtest, type Bot, type ChartData, type Overview, type Signal, type SiteConfig, type Trade } from "@/lib/api"
+import { ApiError, DAILY, type Backtest, type Bot, type ChartData, type Overview, type Signal, type SiteConfig, type Trade } from "@/lib/api"
 import { money, pct, pct0, tone, usd0, when } from "@/lib/format"
 import { equity } from "@/lib/profit"
 import { t } from "@/lib/text"
@@ -54,9 +54,6 @@ function Hero({ overview }: { overview: Overview | null }) {
         <a href="#botlar" className="inline-flex items-center gap-2 border border-line-strong px-4 py-2.5 text-[14px] hover:border-ink">
           {t.hero.look}
         </a>
-        <a href="/sinav" className="inline-flex items-center gap-2 border border-line-strong px-4 py-2.5 text-[14px] hover:border-ink">
-          {t.nav.exams}
-        </a>
       </div>
       <Frame className="mt-8" innerClassName="grid grid-cols-2 lg:grid-cols-4 [&>*:nth-child(3)]:border-l-0 lg:[&>*:nth-child(3)]:border-l [&>*:nth-child(n+3)]:border-t lg:[&>*:nth-child(n+3)]:border-t-0">
         <Kpi label={t.hero.active} value={overview ? bots.length : "—"} sub={[...new Set(bots.map((b) => b.symbol.split("/")[0]))].join(" · ") || " "} />
@@ -64,6 +61,28 @@ function Hero({ overview }: { overview: Overview | null }) {
         <Kpi label={t.hero.balance} value={overview ? usd0(balance) : "—"} sub={<span className={tone(ret)}>{t.hero.sinceStart(pct(ret, 2))}</span>} />
         <Kpi label={t.hero.closed} value={overview ? trades : "—"} sub={t.hero.live} />
       </Frame>
+    </section>
+  )
+}
+
+/** What a visitor can do here besides watching the bots. The menu is hidden on phones, so this is the way there. */
+function TryYourself() {
+  const items = [{ href: "/alistirma", ...t.tryIt.practice }, ...(DAILY ? [{ href: "/tahmin", ...t.tryIt.daily }] : [])]
+  return (
+    <section className="mb-10">
+      <SectionTitle eyebrow={t.tryIt.eyebrow} title={t.tryIt.title} />
+      <div className={cn("grid grid-cols-1 gap-4", items.length > 1 && "sm:grid-cols-2")}>
+        {items.map((x) => (
+          <a key={x.href} href={x.href} className="block text-ink no-underline">
+            <Frame hover className="h-full" innerClassName="flex h-full flex-col gap-1.5 p-4 sm:p-5">
+              <span className="flex items-center justify-between text-[16px] font-semibold tracking-tight">
+                {x.title} <ArrowRight className="size-4 text-muted" />
+              </span>
+              <span className="text-[13.5px] leading-relaxed text-muted">{x.text}</span>
+            </Frame>
+          </a>
+        ))}
+      </div>
     </section>
   )
 }
@@ -115,7 +134,7 @@ function ChartSection({
   return (
     <Frame innerClassName="p-4 sm:p-5" id="grafik">
       <SectionTitle
-        eyebrow={bot.id}
+        eyebrow={t.bots.strategy[bot.strategy] ?? bot.id}
         title={`${bot.name ?? bot.symbol} · ${bot.timeframe}`}
         right={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
@@ -216,6 +235,7 @@ export default function App() {
     const url = new URL(location.href)
     url.searchParams.set("bot", botId)
     history.replaceState(null, "", url.pathname + url.search + url.hash)
+    document.getElementById("grafik")?.scrollIntoView() // the chart is below the cards: without this a press seems to do nothing
   }
 
   if (overview.error instanceof ApiError && overview.error.status === 401) return <Locked />
@@ -225,6 +245,7 @@ export default function App() {
       <Header overview={overview.data} error={overview.error} updatedAt={updatedAt} />
       <main className="mx-auto max-w-[1180px] px-4 pb-10 sm:px-6">
         <Hero overview={overview.data} />
+        <TryYourself />
 
         <section id="botlar">
           <SectionTitle eyebrow={t.bots.eyebrow} title={t.bots.title} />

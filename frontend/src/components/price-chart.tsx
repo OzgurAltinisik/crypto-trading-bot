@@ -51,7 +51,7 @@ const local = (t: number) => (t - new Date(t * 1000).getTimezoneOffset() * 60) a
 const ROOM = 240
 
 /** Candles + strategy lines + trade markers + open-position price lines. */
-export function PriceChart({ data, scheme, fitKey }: { data: ChartData | null; scheme: string; fitKey: string }) {
+export function PriceChart({ data, scheme, fitKey, className = "h-[340px] sm:h-[440px]" }: { data: ChartData | null; scheme: string; fitKey: string; className?: string }) {
   const el = React.useRef<HTMLDivElement>(null)
   const chart = React.useRef<IChartApi | null>(null)
   const candles = React.useRef<ISeriesApi<"Candlestick"> | null>(null)
@@ -145,5 +145,5 @@ export function PriceChart({ data, scheme, fitKey }: { data: ChartData | null; s
     fitted.current = false
   }, [fitKey])
 
-  return <div ref={el} className="h-[340px] w-full sm:h-[440px]" />
+  return <div ref={el} className={"w-full " + className} />
 }

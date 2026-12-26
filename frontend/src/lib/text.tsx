@@ -5,8 +5,8 @@ import { lang } from "@/lib/lang"
 
 const code = (s: string) => <code className="font-mono text-[13px]">{s}</code>
 type Section = { h: string; p: ReactNode }
-/** What the privacy page depends on: e-mail sign-ups on, the copy on Vercel. */
-type Site = { email: boolean; copy: boolean }
+/** What the privacy page depends on: e-mail sign-ups on, the chart of the day on. */
+type Site = { email: boolean; daily: boolean }
 type ExamText = { title: string; market: string; claim: string; result?: string }
 
 const tr = {
@@ -26,7 +26,7 @@ const tr = {
     status: (_code: number): string | null => null,
   },
 
-  nav: { bots: "Botlar", chart: "Grafik", backtest: "Backtest", trades: "İşlemler", how: "Nasıl çalışır", exams: "Strateji sınavı", alerts: "Bildirim al", back: "Panele dön" },
+  nav: { bots: "Botlar", chart: "Grafik", backtest: "Backtest", trades: "İşlemler", how: "Nasıl çalışır", exams: "Strateji sınavı", daily: "Günün grafiği", practice: "Alıştırma", alerts: "Bildirim al", back: "Panele dön" },
   status: {
     fromBots: "Botlardan gelen son bilgi: ",
     check: "Motorun son kontrolü: ",
@@ -53,6 +53,13 @@ const tr = {
     sinceStart: (pct: string) => pct + " başlangıçtan",
     closed: "Kapanan işlem",
     live: "canlı paper trading",
+  },
+
+  tryIt: {
+    eyebrow: "sıra sende",
+    title: "Kendini dene",
+    practice: { title: "Alıştırma", text: "Geçmişten, adı ve tarihi gizli bir grafikte işlem yap. Sonucunu hemen gör, istediğin kadar oyna." },
+    daily: { title: "Günün grafiği", text: "Günde tek soru: BTC yarın yükselir mi, düşer mi? Kalabalıkla, AI ile ve yazı turayla yarış." },
   },
 
   bots: {
@@ -268,6 +275,120 @@ const tr = {
     texts: {} as Record<string, ExamText>, // the server's own words (cryptobot/exams.py)
   },
 
+  practice: {
+    title: "Alıştırma",
+    title2: "Geçmişten bir grafik, bir işlem.",
+    text: "Coinin adını ve tarihi bilmeden işlem yap, sonucunu hemen gör. Para yok, üyelik yok. Yazı tura atan birinden daha iyi misin?",
+    candles: "Mum süresi",
+    views: { "4h": "4 saat", "1d": "1 gün" },
+    tools: { line: "Yatay çizgi", trend: "Eğik çizgi", fib: "Fibonacci", last: "Seçili ya da son çizimi sil", all: "Bütün çizimleri sil" },
+    levels: { entry: "Giriş", stop: "Stop", target: "Hedef" },
+    dayShort: (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) + "g",
+    ask: "Ne yaparsın?",
+    askText: "En sağdaki mum şu an. Coin ve tarih gizli, fiyat ölçeği değiştirildi. İstersen önce çizgilerini çiz.",
+    ways: { long: "Long", short: "Short" },
+    wait: "1 mum bekle (4 saat)",
+    skip: "Geç, başka grafik",
+    orderTitle: (way: string) => way + " işlem",
+    drag: "Stop ve hedef çizgilerini sürükle ya da rakam yaz.",
+    ratio: (far: string, times: string) => `Stop ${far} uzakta. Hedef, stopun ${times} katı.`,
+    wrongLong: "Long işlemde stop girişin altında, hedef üstünde olmalı.",
+    wrongShort: "Short işlemde stop girişin üstünde, hedef altında olmalı.",
+    cancel: "Vazgeç",
+    enter: "İşleme gir",
+    running: (way: string) => way.toLowerCase() + " işlem sürüyor",
+    justNow: "Az önce girdin. 1R, stopta kaybedeceğin para.",
+    since: (time: string) => `Gireli ${time} oldu.`,
+    play: "Sonuna kadar oynat",
+    pause: "Durdur",
+    one: "1 mum ilerlet",
+    close: "Şimdi kapat",
+    over: "işlem bitti",
+    why: { target: "Hedefe ulaştı.", stop: "Stop oldu.", time: "30 günde bitmedi, o anki fiyattan kapandı.", closed: "Kendin kapattın." },
+    lasted: (time: string) => `${time} sürdü.`,
+    hours: (n: number) => n + " saat",
+    days: (n: number) => n + " gün",
+    reveal: (coin: string, date: string, price: string) => `Bu grafik ${coin} idi. Giriş: ${date}, ${price}.`,
+    tossHere: (r: string) => `Aynı anda yazı tura atan: ortalama ${r}.`,
+    exit: "Çıkış",
+    next: "Sıradaki grafik",
+    failed: "Grafik alınamadı. İnternetini kontrol et.",
+    again: "Tekrar dene",
+    scoreEyebrow: "karne",
+    score: "Nasıl gidiyorsun?",
+    balance: "Sanal kasan",
+    balanceSub: (start: string) => start + " ile başladın",
+    trades: "İşlem",
+    ofEnough: (n: number) => `yorum için en az ${n}`,
+    wins: "Kazanma",
+    winsOf: (wins: number, all: number) => (all ? `${all} işlemde ${wins}` : "henüz işlem yok"),
+    mean: "İşlem başına",
+    toss: (r: string) => "yazı tura " + r,
+    tossNone: "yazı turayla karşılaştırılır",
+    verdict: {
+      early: (n: number) => `${n} işlem daha yap, sonra sonucunun şansla açıklanıp açıklanamayacağını yazarız.`,
+      better: "Yazı turadan belirgin biçimde iyisin. Bunu şansla açıklamak zor, ama emin olmak için devam et.",
+      worse: "Yazı turadan belirgin biçimde kötüsün. Stopların çok dar ya da hedeflerin çok uzak olabilir.",
+      luck: "Yazı turadan farkın henüz şansla açıklanabilir. Daha çok işlem gerekir.",
+    },
+    reset: "Karneyi sıfırla",
+    resetAsk: "Bütün işlemlerin silinsin mi? Bu geri alınamaz.",
+    foot: "Mumlar Binance'in geçmiş verisidir. Her işlemde sanal kasanın %1'i riske girer, sonuçtan %0,1 masraf düşülür. Aynı mumda hem stop hem hedef varsa 1 dakikalık mumlara bakılır. Sonuçların yalnız kendi tarayıcında durur. Bu bir alıştırmadır, yatırım tavsiyesi değildir; geçmişte işe yarayan gelecekte yaramayabilir.",
+  },
+
+  forecast: {
+    title: "Günün grafiği",
+    title2: "Yazı turayı yenebilir misin?",
+    text: "Her gün herkese aynı soru: BTC önümüzdeki gün yükselir mi, düşer mi? Cevabı henüz kimse bilmiyor. Kendi isabetini kalabalıkla, botlarımızdan BTC AI ile ve yazı turayla karşılaştır.",
+    note: "BTC/USDT, 4 saatlik mumlar. Saatler senin saatinle.",
+    window: (from: string, to: string) => `${from} – ${to}`,
+    closesIn: (h: number, m: number) => `Oylama ${h ? h + " sa " : ""}${m} dk sonra kapanır`,
+    question: "Bu 24 saatte BTC yükselir mi, düşer mi?",
+    ways: { u: "Yukarı", d: "Aşağı" },
+    hidden: "Cevap verince kalabalığın ve AI'ın cevabı açılır. Cevabın sonradan değişmez.",
+    voted: (when: string) => `Cevabın kaydedildi. Sonuç zamanı: ${when}.`,
+    crowd: "Kalabalık",
+    ai: "BTC AI",
+    you: "Sen",
+    coin: "Yazı tura",
+    voters: (n: number) => `${n} kişi oy verdi`,
+    aiSays: {
+      long: "Şu an yükselişe oynuyor (long).",
+      short: "Şu an düşüşe oynuyor (short).",
+      none: "Şu an beklemede, bir yön seçmedi.",
+      unknown: "Şu an bilgi gelmiyor.",
+    },
+    share: "Paylaş",
+    copied: "Kopyalandı",
+    shareText: (way: string) => `Günün grafiği: BTC'nin önümüzdeki günü için "${way}" dedim. Sen ne diyorsun?`,
+    yesterday: "Dünkü sorunun 24 saati sürüyor, şu an:",
+    youSaid: "Cevabın:",
+    holds: "şimdilik tutuyor",
+    fails: "şimdilik tutmuyor",
+    missed: "Dün cevap vermedin",
+    scoreEyebrow: "karne",
+    score: "Kim ne kadar bildi?",
+    expected: "beklenen",
+    of: (right: number, all: number) => `${all} cevapta ${right} doğru`,
+    noAnswer: "cevap yok",
+    right: "bildi",
+    wrong: "bilemedi",
+    few: (n: number) => (n ? `Şu an ${n} sonuçlanmış cevabın var, 5'ten sonra şans payını da yazarız.` : "Sonuçlanmış cevabın yok. İlk sonucun, oylama kapandıktan bir gün sonra gelir."),
+    luck: (n: number) => `1.000 kişi yazı tura atsaydı ${n < 1 ? "1'den azı" : `yaklaşık ${n} tanesi`} en az senin kadar bilirdi.`,
+    streak: (n: number) => `Üst üste ${n} kez bildin.`,
+    pastEyebrow: "son sorular",
+    past: "Ne oldu?",
+    day: "Başladığı gün",
+    move: "BTC",
+    foot: (n: number) => `Kalabalık, en az ${n} kişinin oy verdiği günlerde sayılır. Sonuç Binance'in günlük mumundan okunur (UTC gün başı ve sonu). Bu bir oyundur; para ve ödül yoktur, yatırım tavsiyesi değildir.`,
+    noChart: "Grafik şu an alınamıyor, birazdan yeniden denenir.",
+    errors: {
+      over: "Bu soru kapandı. Yeni soru için sayfayı yenile.",
+      many: "Bu internet bağlantısından bugün çok fazla oy geldi. Yarın yine dene.",
+      offline: "Cevabın şu an kaydedilemedi. Biraz sonra tekrar dene.",
+    },
+  },
+
   privacy: {
     eyebrow: "kvkk",
     title: "Aydınlatma metni",
@@ -280,8 +401,8 @@ const tr = {
           <>
             Telegram botuna abone olursan ya da dil seçersen <b>Telegram sohbet kimliğini</b> (bir numara), seçtiğin botları, bildirim türünü ve dili saklarız.
             {s.email && " E-posta ile kaydolursan e-posta adresini de saklarız."} Adını, telefon numaranı, konumunu ya da ödeme bilgisini almayız. Sitede reklam
-            veya takip çerezi yoktur; sitede seçtiğin dil yalnız kendi tarayıcında saklanır. Sayfa açılınca tarayıcın yazı tipleri için Google'a
-            {s.copy && ", canlı fiyatlar için Binance'e"} bağlanır.
+            veya takip çerezi yoktur; sitede seçtiğin dil ve alıştırma sonuçların yalnız kendi tarayıcında saklanır. Sayfa açılınca tarayıcın yazı
+            tipleri için Google'a, fiyatlar için Binance'e bağlanır.
           </>
         ),
       },
@@ -289,6 +410,14 @@ const tr = {
         h: "Ne için kullanıyoruz?",
         p: "Sadece seçtiğin botlar işleme girdiğinde ya da çıktığında sana bildirim göndermek ve aboneliğini yönetmen için. Adresini kimseyle paylaşmayız, satmayız, reklam için kullanmayız.",
       },
+      ...(s.daily
+        ? [
+            {
+              h: "Günün grafiği oyunu",
+              p: "Oy verirsen tarayıcın rastgele bir numara üretir ve oylarını kendinde saklar. Bize oyun ve bu numaranın geri çevrilemeyen bir özeti gelir; adını bilmeyiz. Aynı bağlantıdan yüzlerce oy gelmesin diye internet adresinin özeti yaklaşık bir gün tutulur. Son oyundan 180 gün sonra kaydın silinir, geriye yalnız toplam oy sayıları kalır. Kayıtlar Upstash'in sunucularında durur. Tarayıcının site verilerini silersen numaran da silinir.",
+            },
+          ]
+        : []),
       {
         h: "Hukuki sebep",
         p: (
@@ -345,7 +474,7 @@ const en: typeof tr = {
       c === 404 ? "Subscription not found" : c === 422 ? "Please check what you entered." : c === 429 ? "Too many tries. Please wait a little and try again." : "Something went wrong. Please try again later.",
   },
 
-  nav: { bots: "Bots", chart: "Chart", backtest: "Backtest", trades: "Trades", how: "How it works", exams: "Strategy exam", alerts: "Get alerts", back: "Back to the dashboard" },
+  nav: { bots: "Bots", chart: "Chart", backtest: "Backtest", trades: "Trades", how: "How it works", exams: "Strategy exam", daily: "Chart of the day", practice: "Practice", alerts: "Get alerts", back: "Back to the dashboard" },
   status: {
     fromBots: "Last update from the bots: ",
     check: "Last check of the engine: ",
@@ -372,6 +501,13 @@ const en: typeof tr = {
     sinceStart: (pct) => pct + " since the start",
     closed: "Closed trades",
     live: "live paper trading",
+  },
+
+  tryIt: {
+    eyebrow: "your turn",
+    title: "Try it yourself",
+    practice: { title: "Practice", text: "Trade a chart from the past with its name and date hidden. See the result at once, play as often as you like." },
+    daily: { title: "Chart of the day", text: "One question a day: will BTC rise or fall tomorrow? Compete with the crowd, the AI and a coin toss." },
   },
 
   bots: {
@@ -603,6 +739,120 @@ const en: typeof tr = {
     },
   },
 
+  practice: {
+    title: "Practice",
+    title2: "One chart from the past, one trade.",
+    text: "Trade without knowing the coin or the date and see at once how it went. No money, no sign-up. Are you better than someone who tosses a coin?",
+    candles: "Candle length",
+    views: { "4h": "4 hours", "1d": "1 day" },
+    tools: { line: "Horizontal line", trend: "Trend line", fib: "Fibonacci", last: "Delete the selected or last drawing", all: "Delete all drawings" },
+    levels: { entry: "Entry", stop: "Stop", target: "Target" },
+    dayShort: (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) + "d",
+    ask: "What do you do?",
+    askText: "The last candle on the right is now. Coin and date are hidden and the price scale is changed. Draw your lines first if you like.",
+    ways: { long: "Long", short: "Short" },
+    wait: "Wait 1 candle (4 hours)",
+    skip: "Skip, another chart",
+    orderTitle: (way) => way + " trade",
+    drag: "Drag the stop and target lines or type the prices.",
+    ratio: (far, times) => `Stop ${far} away. The target is ${times} times the stop.`,
+    wrongLong: "In a long trade the stop lies below the entry and the target above it.",
+    wrongShort: "In a short trade the stop lies above the entry and the target below it.",
+    cancel: "Cancel",
+    enter: "Enter",
+    running: (way) => way.toLowerCase() + " trade running",
+    justNow: "You have just entered. 1R is what you lose at the stop.",
+    since: (time) => `You entered ${time} ago.`,
+    play: "Play to the end",
+    pause: "Pause",
+    one: "Next candle",
+    close: "Close now",
+    over: "trade over",
+    why: { target: "Target reached.", stop: "Stopped out.", time: "Not over after 30 days, closed at that price.", closed: "You closed it yourself." },
+    lasted: (time) => `It took ${time}.`,
+    hours: (n) => n + " hours",
+    days: (n) => n + " days",
+    reveal: (coin, date, price) => `This chart was ${coin}. Entry: ${date}, ${price}.`,
+    tossHere: (r) => `Someone tossing a coin at that moment: ${r} on average.`,
+    exit: "Exit",
+    next: "Next chart",
+    failed: "The chart could not be loaded. Check your internet connection.",
+    again: "Try again",
+    scoreEyebrow: "score",
+    score: "How are you doing?",
+    balance: "Virtual balance",
+    balanceSub: (start) => "started with " + start,
+    trades: "Trades",
+    ofEnough: (n) => `at least ${n} for a verdict`,
+    wins: "Won",
+    winsOf: (wins, all) => (all ? `${wins} of ${all}` : "no trade yet"),
+    mean: "Per trade",
+    toss: (r) => "coin toss " + r,
+    tossNone: "compared with a coin toss",
+    verdict: {
+      early: (n) => `${n} more ${n === 1 ? "trade" : "trades"}, then we tell you whether luck can explain your result.`,
+      better: "You are clearly better than a coin toss. Luck hardly explains it, but go on to be sure.",
+      worse: "You are clearly worse than a coin toss. Your stops may be too tight or your targets too far.",
+      luck: "Luck can still explain the difference between you and a coin toss. It takes more trades.",
+    },
+    reset: "Reset the score",
+    resetAsk: "Delete all your trades? This cannot be undone.",
+    foot: "The candles are past data from Binance. Every trade risks 1% of the virtual balance, and 0.1% in fees is taken off the result. When the stop and the target lie in the same candle, 1-minute candles decide. Your results stay in your own browser. This is practice, not investment advice; what worked in the past may not work in the future.",
+  },
+
+  forecast: {
+    title: "Chart of the day",
+    title2: "Can you beat a coin toss?",
+    text: "One question a day, the same for everyone: will BTC rise or fall over the next day? Nobody knows the answer yet. Compare your hits with the crowd, with our bot BTC AI and with a coin toss.",
+    note: "BTC/USDT, 4-hour candles. Times are in your local time.",
+    window: (from, to) => `${from} – ${to}`,
+    closesIn: (h, m) => `Voting closes in ${h ? h + " h " : ""}${m} min`,
+    question: "Will BTC rise or fall in these 24 hours?",
+    ways: { u: "Up", d: "Down" },
+    hidden: "Vote to see what the crowd and the AI say. A vote cannot be changed.",
+    voted: (when) => `Your vote is in. The result comes on ${when}.`,
+    crowd: "Crowd",
+    ai: "BTC AI",
+    you: "You",
+    coin: "Coin toss",
+    voters: (n) => (n === 1 ? "1 vote" : `${n} votes`),
+    aiSays: {
+      long: "Betting on a rise right now (long).",
+      short: "Betting on a fall right now (short).",
+      none: "Waiting right now, no side taken.",
+      unknown: "No news from it right now.",
+    },
+    share: "Share",
+    copied: "Copied",
+    shareText: (way) => `Chart of the day: I said "${way}" for BTC's next day. What do you say?`,
+    yesterday: "The 24 hours of yesterday's question are running, so far:",
+    youSaid: "You said:",
+    holds: "right so far",
+    fails: "wrong so far",
+    missed: "You did not vote yesterday",
+    scoreEyebrow: "score",
+    score: "Who got it right?",
+    expected: "expected",
+    of: (right, all) => `${right} right of ${all}`,
+    noAnswer: "no answer",
+    right: "right",
+    wrong: "wrong",
+    few: (n) => (n ? `You have ${n} settled ${n === 1 ? "answer" : "answers"}. From 5 on we also show how much of it could be luck.` : "No settled answer yet. Your first result comes a day after voting closes."),
+    luck: (n) => `If 1,000 people tossed a coin instead, ${n < 1 ? "fewer than 1" : `about ${n}`} would do at least as well as you.`,
+    streak: (n) => `You were right ${n} times in a row.`,
+    pastEyebrow: "latest questions",
+    past: "What happened?",
+    day: "Day it began",
+    move: "BTC",
+    foot: (n) => `The crowd counts on days with at least ${n} votes. Results are read from Binance's daily candle (start and end of the UTC day). This is a game without money or prizes, not investment advice.`,
+    noChart: "The chart cannot be loaded right now, it will be tried again shortly.",
+    errors: {
+      over: "This question is closed. Reload the page for the new one.",
+      many: "Too many votes came from this internet connection today. Try again tomorrow.",
+      offline: "Your vote could not be saved right now. Try again in a moment.",
+    },
+  },
+
   privacy: {
     eyebrow: "privacy",
     title: "Privacy notice",
@@ -615,8 +865,8 @@ const en: typeof tr = {
           <>
             If you subscribe to the Telegram bot or choose a language there, we store your <b>Telegram chat id</b> (a number), the bots you picked, the kind of alert and the language.
             {s.email && " If you sign up by e-mail we also store your e-mail address."} We do not take your name, phone number, location or payment details. The site
-            has no ads and no tracking cookies; the language you pick on the site is kept in your own browser only. When the page opens, your browser connects to Google for
-            the fonts{s.copy && " and to Binance for live prices"}.
+            has no ads and no tracking cookies; the language you pick on the site and your practice results are kept in your own browser only. When the page opens, your
+            browser connects to Google for the fonts and to Binance for prices.
           </>
         ),
       },
@@ -624,6 +874,14 @@ const en: typeof tr = {
         h: "What is it for?",
         p: "Only to send you alerts when the bots you picked enter or leave a trade, and to let you manage your subscription. We do not share it, sell it or use it for advertising.",
       },
+      ...(s.daily
+        ? [
+            {
+              h: "The chart of the day game",
+              p: "When you vote, your browser makes up a random number and keeps your votes. We receive the vote and a digest of that number that cannot be turned back; we do not know who you are. A digest of your internet address is kept for about a day, so that nobody votes hundreds of times. Your record is deleted 180 days after your last vote and only the totals remain. The records lie on the servers of Upstash. If you clear this site's data in your browser, the number is gone as well.",
+            },
+          ]
+        : []),
       {
         h: "Legal basis",
         p: (
