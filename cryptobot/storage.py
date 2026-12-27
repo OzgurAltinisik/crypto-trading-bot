@@ -273,6 +273,14 @@ class Storage:
             c.execute("DELETE FROM chat_lang WHERE address=(SELECT address FROM subscribers WHERE token=? AND channel='telegram')", (token,))
             return c.execute("DELETE FROM subscribers WHERE token=?", (token,)).rowcount > 0
 
+    def move_chat(self, old: str, new: str) -> None:
+        """A Telegram group that becomes a supergroup gets a new id; its subscription, language and waiting messages go along."""
+        with self._conn() as c:
+            for table, only in (("subscribers", " AND channel='telegram'"), ("chat_lang", "")):
+                c.execute(f"UPDATE OR IGNORE {table} SET address=? WHERE address=?{only}", (new, old))
+                c.execute(f"DELETE FROM {table} WHERE address=?{only}", (old,))              # the new one had its own already
+            c.execute("UPDATE outbox SET address=? WHERE address=? AND channel='telegram' AND sent_at IS NULL", (new, old))
+
     def chat_lang(self, chat_id: str) -> Optional[str]:
         with self._conn() as c:
             row = c.execute("SELECT lang FROM chat_lang WHERE address=?", (chat_id,)).fetchone()

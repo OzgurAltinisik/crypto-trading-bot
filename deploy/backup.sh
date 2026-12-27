@@ -5,13 +5,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ "$(id -u)" -eq 0 ]; then
-  exec setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs bash deploy/backup.sh
+  exec timeout -k 5 300 setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs bash deploy/backup.sh
 fi
 
 DB=data/bot.db
 [ -f "$DB" ] || { echo "$(date -Is) no database yet"; exit 0; }
 mkdir -p data/backups
 OUT="data/backups/bot-$(date +%F).db"
-sqlite3 "$DB" ".backup '$OUT'"          # safe while the engine is writing (WAL)
-find data/backups -name 'bot-*.db' -mtime +14 -delete
+rm -f "$OUT.new"
+sqlite3 "$DB" ".backup '$OUT.new'"      # safe while the engine is writing (WAL)
+mv -fT "$OUT.new" "$OUT"                # takes the place of whatever lies there, a link included
+find data/backups -name 'bot-*.db*' -mtime +14 -delete
 echo "$(date -Is) backup -> $OUT ($(du -h "$OUT" | cut -f1))"

@@ -22,8 +22,9 @@ read -r up _ < /proc/uptime
 [ "${up%.*}" -gt "$LATE" ] || exit 0          # just switched on: give the bot time to start
 
 now=$(date +%s)
-beat=$(setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs \
-  sqlite3 -readonly data/bot.db "select value from meta where key='engine_heartbeat'" 2>/dev/null)
+# everything that can hang gets a time limit: a watcher that waits forever tells nobody
+beat=$(timeout -k 5 20 setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs \
+  sqlite3 -readonly -cmd ".timeout 5000" data/bot.db "select value from meta where key='engine_heartbeat'" 2>/dev/null | head -c 64)
 age=""
 if [[ "$beat" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}[+]00:00$ ]] && at=$(date -d "$beat" +%s 2>/dev/null); then
   age=$(( now - at ))
@@ -49,8 +50,8 @@ if [ -f "$STATE" ]; then
 fi
 done=""
 # a bot that runs but does nothing is restarted; one that was stopped on purpose stays stopped
-if [ -n "$stopped" ] && [ -n "$(docker compose ps -q --status running 2>/dev/null)" ]; then
-  docker compose restart >/dev/null 2>&1 && done=" Yeniden başlattım, düzelirse haber veririm."
+if [ -n "$stopped" ] && [ -n "$(timeout -k 5 60 docker compose ps -q --status running 2>/dev/null)" ]; then
+  timeout -k 5 120 docker compose restart >/dev/null 2>&1 && done=" Yeniden başlattım, düzelirse haber veririm."
 fi
 echo "$(date -Is) $problem$done"
 say "⚠️ $problem$done" && touch "$STATE"

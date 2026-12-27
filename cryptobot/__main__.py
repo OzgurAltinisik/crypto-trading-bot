@@ -35,6 +35,7 @@ def setup_logging(log_dir: Path | None) -> None:
     for h in handlers:
         h.setFormatter(MaskingFormatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s"))
     logging.basicConfig(level=logging.INFO, handlers=handlers)
+    logging.raiseExceptions = False                    # with a full disk Python would print the raw message, unmasked
     logging.Formatter.converter = __import__("time").gmtime  # log times in UTC
 
 

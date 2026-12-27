@@ -69,24 +69,22 @@ test("nonsense is refused and changes nothing", async () => {
   assert.equal(data["t:counts"], undefined)
 })
 
-test("one connection cannot flood the vote, and gets a new allowance the next day", async () => {
+test("one connection cannot make up a crowd, and counts again the next day", async () => {
   const { call } = site()
   const codes: number[] = []
   for (let i = 0; i < 32; i++) codes.push((await call("?me", { player: i, body: { day: today, side: "u" } })).status)
-  const taken = codes.filter((c) => c === 200).length
-  assert.ok(taken < CROWD, "one connection alone must not look like a crowd")
-  assert.deepEqual([codes.lastIndexOf(200), codes.at(-1)], [taken - 1, 429])
-  assert.deepEqual((await call("?me", { player: 0 })).counts, [taken, 0])
-  assert.equal((await call("?me", { player: 31 })).side, null) // a refused vote leaves no trace
-  assert.equal((await call("?me", { player: 0, body: { day: today, side: "d" } })).side, "u") // who has voted is not locked out
-  assert.equal((await call("?me", { player: 40, ip: "2.2.2.2", body: { day: today, side: "u" } })).status, 200)
-  assert.equal((await call("?me", { player: 41, body: { day: today + 1, side: "u" }, now: NOON + DAY })).status, 200)
+  assert.ok(codes.every((c) => c === 200)) // a whole mobile network shares one address: everybody may play
+  const taken = (await call("?me", { player: 0 })).counts![0]
+  assert.ok(taken > 0 && taken < CROWD, "one connection alone must not look like a crowd")
+  assert.equal((await call("?me", { player: 31 })).side, "u")
+  assert.deepEqual((await call("?me", { player: 40, ip: "2.2.2.2", body: { day: today, side: "u" } })).counts, [taken + 1, 0])
+  assert.deepEqual((await call("?me", { player: 41, body: { day: today + 1, side: "u" }, now: NOON + DAY })).counts, [1, 0])
 })
 
 test("asking again does not use up the votes of a shared connection", async () => {
   const { call } = site()
   for (let i = 0; i < 30; i++) await call("?me", { player: 1, body: { day: today, side: "u" } })
-  assert.equal((await call("?me", { player: 2, body: { day: today, side: "u" } })).status, 200)
+  assert.deepEqual((await call("?me", { player: 2, body: { day: today, side: "u" } })).counts, [2, 0])
 })
 
 test("a home with IPv6 counts as one connection", async () => {
@@ -94,9 +92,8 @@ test("a home with IPv6 counts as one connection", async () => {
   assert.notEqual(network("2001:db8:0:12::1"), network("2001:db8:0:13::1"))
   assert.deepEqual([network("::ffff:1.2.3.4"), network(" 1.2.3.4 "), network("::1"), network("")], ["1.2.3.4", "1.2.3.4", "0:0:0:0", ""])
   const { call } = site()
-  let taken = 0
-  for (let i = 0; i < 40; i++) taken += Number((await call("?me", { player: i, ip: "2001:db8:7:7::" + i.toString(16), body: { day: today, side: "u" } })).status === 200)
-  assert.ok(taken < CROWD)
+  for (let i = 0; i < 40; i++) await call("?me", { player: i, ip: "2001:db8:7:7::" + i.toString(16), body: { day: today, side: "u" } })
+  assert.ok((await call("?me", { player: 0, ip: "2001:db8:7:7::1" })).counts![0] < CROWD)
 })
 
 test("junk costs no command, and nobody can ask without end", async () => {
@@ -104,7 +101,7 @@ test("junk costs no command, and nobody can ask without end", async () => {
   const real = memory()
   const ask = (path: string, ip: string, method = "GET", now = NOON) =>
     votes(new Request("https://x.app/api/tahmin" + path, { method, headers: { "x-real-ip": ip, "x-player": id(1) } }), (c) => ((commands += c.length), real(c)), "s", now)
-  for (const path of ["", "?junk=1", "?day=1", "?day=" + (today + 2), `?day=${today}&x=1`, "?day=0" + today, "?me&x=2", "?me=1", "?me&me", "?day=1e4"])
+  for (const path of ["", "?junk=1", "?day=1", "?day=" + (today + 2), `?day=${today}&x=1`, "?day=0" + today, "?me&x=2", "?me=1", "?me&me", "?day=1e4", `?day=${today}&`, `?&day=${today}`, `?%64ay=${today}`, `?day=+${today}`])
     assert.equal((await ask(path, "198.51.100.1")).status, 400, path)
   for (const method of ["PUT", "DELETE", "HEAD"]) assert.equal((await ask("?day=" + today, "198.51.100.1", method)).status, 400, method)
   assert.equal(commands, 0)
@@ -115,6 +112,19 @@ test("junk costs no command, and nobody can ask without end", async () => {
   assert.equal((await ask("?me", "198.51.100.2")).status, 429)
   assert.equal((await ask("?me", "198.51.100.3")).status, 200)
   assert.equal((await ask("?me", "198.51.100.2", "GET", NOON + 61_000)).status, 200)
+})
+
+test("a patient visitor cannot use up the store either", async () => {
+  let commands = 0
+  const real = memory()
+  const vote = (i: number, now: number, ip = "198.51.100.9") =>
+    votes(new Request("https://x.app/api/tahmin?me", { method: "POST", headers: { "x-real-ip": ip, "x-player": id(i) }, body: JSON.stringify({ day: dayOf(now), side: "u" }) }), (c) => ((commands += c.length), real(c)), "s", now)
+  const start = today * DAY
+  for (let s = 0; s < 86_400; s += 5) await vote(s, start + s * 1000)
+  assert.ok(commands * 30 < 200_000, `${commands} commands a day`) // the free plan has 500,000 a month
+  assert.equal((await vote(1, start + DAY - 1000)).status, 429)
+  for (let i = 0; i < 6000; i++) await vote(i, start + DAY - 1000, "10.9." + (i >> 8) + "." + (i & 255)) // many others come by
+  assert.equal((await vote(1, start + DAY + 1000)).status, 200)
 })
 
 test("votes of a preview do not mix with the real ones", async () => {

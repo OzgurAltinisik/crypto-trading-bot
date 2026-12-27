@@ -199,6 +199,7 @@ def test_outbox_sender_sends_retries_and_headers(env):
     ("Bad Request: group chat was upgraded to a supergroup chat", True),
     ("Forbidden: user is deactivated", True),
     ("Bad Request: chat not found", True),
+    ("Forbidden: the group chat was deleted", True),
     ("Too Many Requests: retry after 5", False),
 ])
 def test_a_chat_that_is_gone_is_forgotten(env, answer, gone):
@@ -207,6 +208,24 @@ def test_a_chat_that_is_gone_is_forgotten(env, answer, gone):
     storage.enqueue("telegram", "-55", "x")
     alerts.OutboxSender(storage, None, "tok", telegram_post=lambda url, **kw: FakeResp(False, answer)).run_once()
     assert (storage.get_subscriber("telegram", "-55") is None) == gone
+
+
+@pytest.mark.parametrize("already_there", [False, True])
+def test_a_group_that_gets_a_new_id_keeps_its_alerts(env, already_there):
+    _, storage, _ = env
+    storage.upsert_subscriber("telegram", "-55", "tokG", ["btc_d"], "all", confirmed=True)
+    storage.set_chat_lang("-55", "en")
+    if already_there:
+        storage.upsert_subscriber("telegram", "-10055", "tokN", ["eth_d"], "all", confirmed=True)
+    storage.enqueue("telegram", "-55", "x")
+    storage.enqueue("telegram", "-7", "of somebody else")
+    answer = FakeResp(False, "Bad Request: group chat was upgraded to a supergroup chat")
+    answer._b["parameters"] = {"migrate_to_chat_id": -10055}
+    alerts.OutboxSender(storage, None, "tok", telegram_post=lambda url, data, **kw: answer if data["chat_id"] == "-55" else FakeResp()).run_once()
+    assert storage.get_subscriber("telegram", "-55") is None and storage.chat_lang("-55") is None
+    assert storage.get_subscriber("telegram", "-10055")["token"] == ("tokN" if already_there else "tokG")
+    assert storage.chat_lang("-10055") == "en"
+    assert [(r["address"], r["sent_at"] is None) for r in outbox(storage)] == [("-10055", True), ("-7", False)]      # the next try goes there
 
 
 def test_emails_wait_when_smtp_not_configured(env):

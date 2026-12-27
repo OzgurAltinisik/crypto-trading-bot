@@ -69,6 +69,8 @@ fi
 cd "$APP_DIR"
 mkdir -p data/backups
 chown -R -h 1000:1000 data         # the container runs as uid 1000
+# Oracle's Ubuntu has an unused account with that number; nobody should be able to log in as the bot
+if [ "$(id -u opc 2>/dev/null)" = 1000 ] && [ "${SUDO_USER:-}" != opc ]; then usermod --expiredate 1 opc; fi
 
 if [ ! -f .env ]; then
   cp .env.example .env
@@ -78,6 +80,7 @@ fi
 
 echo "==> Günlük veritabanı yedeği (03:15) ve nöbetçi (5 dakikada bir, .env'de ALARM_CHAT_ID varsa)"
 chmod +x deploy/*.sh
+ln -sf "$APP_DIR/deploy/renew-token.sh" /usr/local/bin/anahtar-yenile
 cat > /etc/cron.d/cryptobot-watch <<EOF
 */5 * * * * root $APP_DIR/deploy/watch.sh >> /var/log/cryptobot-watch.log 2>&1
 EOF

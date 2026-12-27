@@ -111,7 +111,7 @@ def _footer(token: str) -> tuple[str, str]:
 
 
 # what Telegram answers when a chat is gone for good
-GONE = ("blocked", "chat not found", "deactivated", "kicked", "not a member", "upgraded to a supergroup")
+GONE = ("blocked", "chat not found", "deactivated", "kicked", "not a member", "upgraded to a supergroup", "chat was deleted")
 
 
 @dataclass
@@ -280,9 +280,12 @@ class OutboxSender:
             )
             body = r.json() if hasattr(r, "json") else {}
             if not body.get("ok", False):
-                # the user blocked the bot, deleted the chat or removed the bot from the group: forget them
                 desc = str(body.get("description", ""))
-                if any(x in desc for x in GONE):
+                moved = (body.get("parameters") or {}).get("migrate_to_chat_id")
+                if moved:
+                    self.storage.move_chat(m["address"], str(moved))      # the next try goes to the new id
+                # the user blocked the bot, deleted the chat or removed the bot from the group: forget them
+                elif any(x in desc for x in GONE):
                     sub = self.storage.get_subscriber("telegram", m["address"])
                     if sub:
                         self.storage.delete_subscriber(sub["token"])

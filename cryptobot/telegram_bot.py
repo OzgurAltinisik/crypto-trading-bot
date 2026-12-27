@@ -274,7 +274,8 @@ class TelegramCommands:
         ids = self._resolve(args) if args else [b.id for b in self.bots]
         if ids is None:
             return t("Hangi bot? Örnek: /iptal btc · tümü için sadece /iptal", "Which bot? For example: /unsubscribe btc · for all of them just /unsubscribe")
-        left = [i for i in existing["bots"] if i not in ids]
+        now = {b.id for b in self.bots}                        # one that is switched off by now does not keep the record alive
+        left = [i for i in existing["bots"] if i in now and i not in ids]
         if not left:
             self.storage.delete_subscriber(existing["token"])
             return t("🔕 Tüm bildirimler durduruldu. Tekrar başlamak için /abone btc", "🔕 All alerts are off. To start again: /subscribe btc")
@@ -362,10 +363,11 @@ class TelegramCommands:
             if self._exchange is None:
                 from .data import make_exchange
                 self._exchange = make_exchange(self.config.exchange, [b.symbol for b in self.config.bots])  # own instance: not shared across threads
-            t = self._exchange.fetch_tickers(symbols)
-            prices = {s: t[s]["last"] for s in symbols if s in t}
-            self._prices = (time.monotonic(), prices)
-            return prices
+            wanted = sorted({b.symbol for b in self.bots} | set(symbols))      # all of them, so that the next question is answered too
+            t = self._exchange.fetch_tickers(wanted)
+            known = {s: t[s]["last"] for s in wanted if s in t}
+            self._prices = (time.monotonic(), known)
+            return {s: known[s] for s in symbols if s in known}
         except Exception:
             log.exception("Price fetch for Telegram failed")
             return {}
@@ -387,7 +389,7 @@ class TelegramCommands:
         person = "from " + str((msg.get("sender_chat") or msg.get("from") or {}).get("id", chat_id))
         if not (self._limit.hit(chat_id) and self._limit.hit(person)):
             log.debug("Chat or person over the limit of %d commands a minute", PER_MINUTE)
-            if not self._told.hit(chat_id):
+            if not (self._told.hit(chat_id) and self._told.hit(person)):
                 return None                    # said once, then silence
             return chat_id, t("Çok hızlı gidiyorsun. Bir dakika sonra tekrar dene.", "That was too fast. Try again in a minute.")
         if not self.public and chat_id not in self.allowed:

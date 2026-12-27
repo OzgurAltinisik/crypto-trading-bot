@@ -104,6 +104,7 @@ sudo docker compose logs -f
 | Durum | `sudo docker compose ps` · Telegram'da `/durum` |
 | Loglar | `sudo docker compose logs -f` |
 | Yeni kodu al | `sudo bash deploy/update.sh` |
+| Telegram anahtarını yenile (@BotFather `/revoke`) | `sudo anahtar-yenile` |
 | Durdur | `sudo docker compose down` (veriler `data/` içinde kalır) |
 
 ## Bot durursa haberin olsun

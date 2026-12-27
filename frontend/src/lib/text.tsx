@@ -384,7 +384,7 @@ const tr = {
     noChart: "Grafik şu an alınamıyor, birazdan yeniden denenir.",
     errors: {
       over: "Bu soru kapandı. Yeni soru için sayfayı yenile.",
-      many: "Bu internet bağlantısından bugün çok fazla oy geldi. Yarın yine dene.",
+      many: "Bu internet bağlantısından çok fazla istek geldi. Biraz sonra yine dene.",
       offline: "Cevabın şu an kaydedilemedi. Biraz sonra tekrar dene.",
     },
   },
@@ -401,8 +401,9 @@ const tr = {
           <>
             Telegram botuna abone olursan ya da dil seçersen <b>Telegram sohbet kimliğini</b> (bir numara), seçtiğin botları, bildirim türünü ve dili saklarız.
             {s.email && " E-posta ile kaydolursan e-posta adresini de saklarız."} Adını, telefon numaranı, konumunu ya da ödeme bilgisini almayız. Sitede reklam
-            veya takip çerezi yoktur; sitede seçtiğin dil ve alıştırma sonuçların yalnız kendi tarayıcında saklanır. Sayfa açılınca tarayıcın yazı
-            tipleri için Google'a, fiyatlar için Binance'e bağlanır.
+            veya takip çerezi yoktur; sitede seçtiğin dil ve alıştırma sonuçların yalnız kendi tarayıcında saklanır. Sayfa Vercel'in
+            sunucularından gelir; açılınca tarayıcın yazı tipleri için Google'a, fiyatlar için Binance'e bağlanır. Bu üçü, her sitede olduğu gibi, internet
+            adresini görür.
           </>
         ),
       },
@@ -414,7 +415,7 @@ const tr = {
         ? [
             {
               h: "Günün grafiği oyunu",
-              p: "Oy verirsen tarayıcın rastgele bir numara üretir ve oylarını kendinde saklar. Oyunla birlikte bu numara da bize gelir; numaranın kendisini değil, yalnız geri çevrilemeyen bir özetini saklarız ve adını bilmeyiz. Aynı bağlantıdan çok sayıda oy gelmesin diye internet adresinin özeti yaklaşık bir gün tutulur. Son oyundan 180 gün sonra kaydın silinir, geriye yalnız toplam oy sayıları kalır. Kayıtlar Upstash'in sunucularında durur. Tarayıcının site verilerini silersen numaran da silinir.",
+              p: "Oy verirsen tarayıcın rastgele bir numara üretir ve oylarını kendinde saklar. Oyunla birlikte bu numara da bize gelir; numaranın kendisini değil, yalnız geri çevrilemeyen bir özetini saklarız ve adını bilmeyiz. Tek bir bağlantı toplamı değiştirmesin diye internet adresinin özeti yaklaşık bir gün tutulur. Son oyundan 180 gün sonra kaydın silinir, geriye yalnız toplam oy sayıları kalır. Kayıtlar Upstash'in sunucularında durur. Tarayıcının site verilerini silersen numaran da silinir.",
             },
           ]
         : []),
@@ -433,7 +434,7 @@ const tr = {
           <>
             Abone olduğun sürece. {code("/iptal")} yazdığında kaydın hemen silinir. Botu engellersen ya da gruptan çıkarırsan bir sonraki bildirim
             gönderilemeyince silinir. Yalnız dil seçtiysen o seçim {code("/iptal")} yazana kadar kalır. Gönderilmiş bildirim kayıtları 30 gün sonra otomatik
-            silinir. Kaybolmasın diye her gün yedek alırız; silinen kayıt yedeklerde yaklaşık 14 gün daha kalır, sonra oradan da gider.
+            silinir. Kaybolmasın diye her gün yedek alırız; silinen kayıt yedeklerde yaklaşık 14 gün daha kalır, sonra yedekler de silinir. Bulut klasörünün çöp kutusu silinen yedeği bir ay kadar daha tutabilir.
           </>
         ),
       },
@@ -849,7 +850,7 @@ const en: typeof tr = {
     noChart: "The chart cannot be loaded right now, it will be tried again shortly.",
     errors: {
       over: "This question is closed. Reload the page for the new one.",
-      many: "Too many votes came from this internet connection today. Try again tomorrow.",
+      many: "Too many requests came from this internet connection. Try again a little later.",
       offline: "Your vote could not be saved right now. Try again in a moment.",
     },
   },
@@ -866,8 +867,8 @@ const en: typeof tr = {
           <>
             If you subscribe to the Telegram bot or choose a language there, we store your <b>Telegram chat id</b> (a number), the bots you picked, the kind of alert and the language.
             {s.email && " If you sign up by e-mail we also store your e-mail address."} We do not take your name, phone number, location or payment details. The site
-            has no ads and no tracking cookies; the language you pick on the site and your practice results are kept in your own browser only. When the page opens, your
-            browser connects to Google for the fonts and to Binance for prices.
+            has no ads and no tracking cookies; the language you pick on the site and your practice results are kept in your own browser only. The page comes from Vercel's servers; when it opens, your
+            browser connects to Google for the fonts and to Binance for prices. As on every site, these three see your internet address.
           </>
         ),
       },
@@ -879,7 +880,7 @@ const en: typeof tr = {
         ? [
             {
               h: "The chart of the day game",
-              p: "When you vote, your browser makes up a random number and keeps your votes. The number reaches us together with your vote; we do not store the number itself, only a digest of it that cannot be turned back, and we do not know who you are. A digest of your internet address is kept for about a day, so that nobody votes many times. Your record is deleted 180 days after your last vote and only the totals remain. The records lie on the servers of Upstash. If you clear this site's data in your browser, the number is gone as well.",
+              p: "When you vote, your browser makes up a random number and keeps your votes. The number reaches us together with your vote; we do not store the number itself, only a digest of it that cannot be turned back, and we do not know who you are. A digest of your internet address is kept for about a day, so that a single connection cannot change the totals. Your record is deleted 180 days after your last vote and only the totals remain. The records lie on the servers of Upstash. If you clear this site's data in your browser, the number is gone as well.",
             },
           ]
         : []),
@@ -898,7 +899,7 @@ const en: typeof tr = {
           <>
             As long as you are subscribed. Your record is deleted at once when you write {code("/unsubscribe")}, and when an alert finds the bot blocked or
             removed from the group. If you only chose a language, that stays until you write {code("/unsubscribe")}. Records of sent alerts are deleted after
-            30 days. A backup is made every day; a deleted record stays in the backups for about 14 more days and then leaves them as well.
+            30 days. A backup is made every day; a deleted record stays in the backups for about 14 more days, then these are deleted too. The recycle bin of the cloud folder may keep a deleted backup for about another month.
           </>
         ),
       },

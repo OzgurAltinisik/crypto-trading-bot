@@ -8,8 +8,7 @@ export type Store = (commands: (string | number)[][]) => Promise<unknown[]>
 
 const DAY = 86_400_000
 const KEEP = 180 * 86_400 // seconds a player stays known after the last vote
-const PER_ADDRESS = 8 // votes a day that count: fewer than a crowd (CROWD in src/lib/forecast.ts), so that nobody is one alone
-const PER_MINUTE = 60 // questions to the store from one address, as far as this copy of the function remembers
+const PER_ADDRESS = 8 // votes a day that count in the totals: fewer than a crowd (CROWD in src/lib/forecast.ts), so that nobody is one alone
 /** Days since 1970 in UTC. A day's vote is about the candle of the day after it. */
 export const dayOf = (now: number) => Math.floor(now / DAY)
 
@@ -24,13 +23,25 @@ export function network(address: string): string {
   return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":")
 }
 
-/** Keeps one visitor from using up the free commands of the store. In memory only, so it costs none itself. */
-const asked = new Map<string, { n: number; until: number }>()
+/**
+ * Keeps one visitor from using up the free commands of the store: so many questions a minute, an hour and a day.
+ * In memory only, so it costs no commands itself; another copy of the function counts on its own.
+ */
+const LIMITS = [
+  [60_000, 60],
+  [3_600_000, 300],
+  [86_400_000, 1000],
+]
+const ADDRESSES = 5000
+const asked = new Map<string, { n: number; until: number }[]>()
 function tooFast(who: string, now: number): boolean {
-  const old = asked.get(who)
-  if (old && now < old.until) return ++old.n > PER_MINUTE
-  if (asked.size > 5000) asked.clear()
-  asked.set(who, { n: 1, until: now + 60_000 })
+  const mine = asked.get(who) ?? LIMITS.map(() => ({ n: 0, until: 0 }))
+  asked.delete(who) // and in again at the end: whoever has been quiet for longest is forgotten first
+  if (asked.size >= ADDRESSES) asked.delete(asked.keys().next().value!)
+  asked.set(who, mine)
+  mine.forEach((w, i) => now >= w.until && Object.assign(w, { n: 0, until: now + LIMITS[i][0] }))
+  if (mine.some((w, i) => w.n >= LIMITS[i][1])) return true
+  for (const w of mine) w.n++
   return false
 }
 
@@ -44,10 +55,10 @@ export async function votes(req: Request, store: Store | null, secret: string, n
   if (!store) return refuse(503, "closed")
   const today = dayOf(now)
   const COUNTS = space + ":counts"
-  // only the two questions the page asks; anything else would get past the cache and cost commands
-  const query = [...new URL(req.url).searchParams]
-  const mine = query.length === 1 && query[0][0] === "me" && query[0][1] === ""
-  if (!mine && !(req.method === "GET" && query.length === 1 && query[0][0] === "day" && /^\d{5}$/.test(query[0][1]) && Math.abs(Number(query[0][1]) - today) <= 1)) return refuse(400, "query")
+  // only the questions the page asks, letter by letter; anything else would get past the cache and cost commands
+  const query = new URL(req.url).search
+  const mine = query === "?me" || query === "?me="
+  if (!mine && !(req.method === "GET" && [today - 1, today, today + 1].some((d) => query === "?day=" + d))) return refuse(400, "query")
   const from = network(req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "")
   if (tooFast(from, now)) return refuse(429, "fast")
   try {
@@ -85,11 +96,8 @@ export async function votes(req: Request, store: Store | null, secret: string, n
     if (Number(first) === 1) {
       const address = `${space}:a:${today}:` + hide(today + from)
       const [seen] = await store([["INCR", address], ["EXPIRE", address, 90_000]])
-      if (Number(seen) > PER_ADDRESS) {
-        await store([["HDEL", player, today]])
-        return refuse(429, "many")
-      }
-      await store([["HINCRBY", COUNTS, `${today}:${vote.side}`, 1]])
+      // whole mobile networks share an address: later votes from there stand for the player, but not in the totals
+      if (Number(seen) <= PER_ADDRESS) await store([["HINCRBY", COUNTS, `${today}:${vote.side}`, 1]])
     }
     const [side, n] = await store([["HGET", player, today], counts]) // the first vote stands, whatever was sent now
     return reply({ today, side, counts: pair(n) })

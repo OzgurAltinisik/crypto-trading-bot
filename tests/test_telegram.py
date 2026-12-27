@@ -62,6 +62,28 @@ def test_one_person_in_many_groups_has_one_allowance(bot_env):
     assert all(hidden)                                            # admins of 50 groups who hide their name are not one person
 
 
+def test_the_answer_too_fast_is_given_once_in_all_groups(bot_env):
+    cmds, _ = bot_env
+    cmds.public = True
+    said = 0
+    for g in range(1, 101):
+        m = msg("/durum", chat=-g)
+        m["message"]["from"]["id"] = 5
+        said += "Çok hızlı" in (cmds.handle_update(m) or ("", ""))[1]
+    assert said == 1
+
+
+def test_iptal_deletes_the_record_even_when_a_bot_was_switched_off_since(bot_env):
+    cmds, storage = bot_env
+    for n, (bots, text, stays) in enumerate([(["btc", "old"], "/iptal", False), (["btc", "old"], "/iptal btc", False), (["old"], "/iptal", False),
+                                             (["btc", "eth", "old"], "/iptal btc", True)]):
+        storage.upsert_subscriber("telegram", "111", f"t{n}", bots, "all", confirmed=True)
+        cmds.handle_update(msg(text))
+        left = storage.get_subscriber("telegram", "111")
+        assert (left is not None) == stays, (bots, text)
+    assert left["bots"] == ["eth"]
+
+
 def test_prices_are_asked_for_once_in_ten_seconds(bot_env, monkeypatch):
     cmds, _ = bot_env
     now, asked = [1000.0], []
@@ -73,7 +95,7 @@ def test_prices_are_asked_for_once_in_ten_seconds(bot_env, monkeypatch):
             return {s: {"last": 100.0 + len(asked)} for s in symbols}
 
     cmds._exchange = Exchange()
-    assert cmds._fetch_prices(["BTC/USDT", "ETH/USDT"]) == {"BTC/USDT": 101.0, "ETH/USDT": 101.0}
+    assert cmds._fetch_prices(["BTC/USDT"]) == {"BTC/USDT": 101.0}
     assert cmds._fetch_prices(["ETH/USDT"]) == {"ETH/USDT": 101.0} and len(asked) == 1
     assert cmds._fetch_prices(["SOL/USDT"]) == {"SOL/USDT": 102.0}      # not among the known ones
     now[0] += 11

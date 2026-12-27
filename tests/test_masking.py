@@ -1,6 +1,7 @@
 """The Telegram token must not end up in logs, in the database or in the backups made of it."""
 import logging
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,7 @@ def log_file(tmp_path):
     root.handlers = []
     main.setup_logging(tmp_path)
     yield tmp_path / "engine.log"
+    logging.raiseExceptions = True
     for h in root.handlers:
         h.close()
     root.handlers = before
@@ -47,6 +49,17 @@ def test_logs_and_tracebacks_do_not_show_the_token(offline, log_file, capsys):
     assert text.count("***") >= 3 and "Traceback" in text and "api.telegram.org" in text
     assert TOKEN not in text and TOKEN.split(":")[1] not in text
     assert TOKEN.split(":")[1] not in capsys.readouterr().out
+
+
+def test_a_full_disk_does_not_bring_it_out_either(log_file, monkeypatch, capsys):
+    def full(_):
+        raise OSError(28, "No space left on device")
+    for h in logging.getLogger().handlers:
+        monkeypatch.setattr(h.stream, "write", full, raising=False) if h.stream is not sys.stdout else None
+    logging.getLogger("x").warning("with an argument: %s", f"/bot{TOKEN}/x")
+    monkeypatch.undo()
+    out = capsys.readouterr()
+    assert TOKEN.split(":")[1] not in out.err + out.out
 
 
 def test_the_reason_kept_in_the_database_does_not_show_it_either(offline, tmp_path):
