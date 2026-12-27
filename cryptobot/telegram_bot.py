@@ -27,6 +27,7 @@ import html
 import logging
 import os
 import threading
+import time
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
@@ -70,7 +71,8 @@ COMMANDS = {
 # both lists are in the same order: the English names lead to the Turkish ones, which the code uses
 ALIASES = {en: tr for (en, _), (tr, _) in zip(COMMANDS["en"], COMMANDS["tr"])} | {"start": "yardim", "stop": "iptal"}
 LANGS = {"tr": "tr", "turkish": "tr", "türkçe": "tr", "turkce": "tr", "en": "en", "english": "en", "ingilizce": "en"}
-PER_MINUTE = 12          # commands one chat may send; /durum asks the exchange for prices every time
+PER_MINUTE = 12          # commands one chat and one person may send; /durum asks the exchange for prices
+PRICES_FRESH = 10        # seconds the prices are good for
 ALL_WORDS = {"hepsi", "tumu", "tümü", "tum", "tüm", "all"}
 ENTRY_WORDS = {"alim", "alım", "giris", "giriş", "entry"}
 
@@ -133,6 +135,7 @@ class TelegramCommands:
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._exchange = None
+        self._prices: tuple[float, dict] = (0.0, {})      # when they were asked for, and the answer
 
     @classmethod
     def from_env(cls, config: AppConfig, storage: Storage, notifier: TelegramNotifier) -> "TelegramCommands":
@@ -352,12 +355,17 @@ class TelegramCommands:
         return "\n".join(lines)
 
     def _fetch_prices(self, symbols: list[str]) -> dict:
+        at, known = self._prices
+        if time.monotonic() - at < PRICES_FRESH and set(symbols) <= set(known):
+            return {s: known[s] for s in symbols}
         try:
             if self._exchange is None:
                 from .data import make_exchange
                 self._exchange = make_exchange(self.config.exchange, [b.symbol for b in self.config.bots])  # own instance: not shared across threads
             t = self._exchange.fetch_tickers(symbols)
-            return {s: t[s]["last"] for s in symbols if s in t}
+            prices = {s: t[s]["last"] for s in symbols if s in t}
+            self._prices = (time.monotonic(), prices)
+            return prices
         except Exception:
             log.exception("Price fetch for Telegram failed")
             return {}
@@ -375,8 +383,10 @@ class TelegramCommands:
         chat_id = str(msg["chat"]["id"])
         lang = self.lang(chat_id, (msg.get("from") or {}).get("language_code"))
         t = say(lang)
-        if not self._limit.hit(chat_id):
-            log.debug("Chat over the limit of %d commands a minute", PER_MINUTE)
+        # one person can sit in many groups; admins who hide their name all have the same "from", so sender_chat comes first
+        person = "from " + str((msg.get("sender_chat") or msg.get("from") or {}).get("id", chat_id))
+        if not (self._limit.hit(chat_id) and self._limit.hit(person)):
+            log.debug("Chat or person over the limit of %d commands a minute", PER_MINUTE)
             if not self._told.hit(chat_id):
                 return None                    # said once, then silence
             return chat_id, t("Çok hızlı gidiyorsun. Bir dakika sonra tekrar dene.", "That was too fast. Try again in a minute.")

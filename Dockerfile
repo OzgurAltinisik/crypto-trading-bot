@@ -13,8 +13,9 @@ ENV PYTHONUNBUFFERED=1 \
     MALLOC_MMAP_THRESHOLD_=262144
 WORKDIR /app
 
-COPY requirements.txt ./
-RUN pip install -r requirements.txt
+# exact versions with their checksums: a package that was tampered with does not get in
+COPY requirements.lock ./
+RUN pip install --require-hashes -r requirements.lock
 
 COPY cryptobot/ cryptobot/
 COPY research/ research/

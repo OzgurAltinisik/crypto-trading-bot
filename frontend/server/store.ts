@@ -40,6 +40,11 @@ export function memory(data: Record<string, Record<string, string>> = {}, change
         return a.map((x) => hash(key)[String(x)] ?? null)
       case "HINCRBY":
         return add(hash(key), f, Number(v))
+      case "HDEL": {
+        const had = f in hash(key)
+        delete hash(key)[f]
+        return Number(had)
+      }
       case "HSETNX":
         return f in hash(key) ? 0 : ((hash(key)[f] = v), 1)
     }

@@ -14,6 +14,8 @@ x-app: &app
   volumes:
     - ./data:/app/data           # bot.db, candle cache, logs, backups
   restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "3" }

@@ -38,7 +38,9 @@ try {
     $bas = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($yeni), 0, 15)
     if ($bas -ne "SQLite format 3") { Remove-Item $yeni; throw "inen dosya veritabanı değil" }
     Move-Item -Force $yeni (Join-Path $Hedef $dosya)
-    Get-ChildItem $Hedef -Filter "bot-*.db" | Sort-Object Name -Descending | Select-Object -Skip 14 | Remove-Item
+    # aydınlatma metni silinen kayıtların yedekte yaklaşık 14 gün kalacağını söylüyor
+    $sinir = "bot-{0:yyyy-MM-dd}.db" -f (Get-Date).AddDays(-14)
+    Get-ChildItem $Hedef -Filter "bot-*.db" | Where-Object { $_.Name -lt $sinir } | Remove-Item
     Write-Not "yedek alındı: $dosya"
 } catch {
     Write-Not "YEDEK ALINAMADI: $($_.Exception.Message)"

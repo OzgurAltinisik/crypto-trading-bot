@@ -193,6 +193,22 @@ def test_outbox_sender_sends_retries_and_headers(env):
     assert storage.get_subscriber("telegram", "777") is None
 
 
+@pytest.mark.parametrize("answer, gone", [
+    ("Forbidden: bot was kicked from the supergroup chat", True),
+    ("Forbidden: bot is not a member of the channel chat", True),
+    ("Bad Request: group chat was upgraded to a supergroup chat", True),
+    ("Forbidden: user is deactivated", True),
+    ("Bad Request: chat not found", True),
+    ("Too Many Requests: retry after 5", False),
+])
+def test_a_chat_that_is_gone_is_forgotten(env, answer, gone):
+    _, storage, _ = env
+    storage.upsert_subscriber("telegram", "-55", "tokG", ["btc_d"], "all", confirmed=True)
+    storage.enqueue("telegram", "-55", "x")
+    alerts.OutboxSender(storage, None, "tok", telegram_post=lambda url, **kw: FakeResp(False, answer)).run_once()
+    assert (storage.get_subscriber("telegram", "-55") is None) == gone
+
+
 def test_emails_wait_when_smtp_not_configured(env):
     _, storage, _ = env
     storage.enqueue("email", "a@x.co", "hello", "Subj")

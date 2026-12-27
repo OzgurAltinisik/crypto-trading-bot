@@ -27,6 +27,7 @@ from typing import Callable, Optional, Sequence, Union
 
 import requests
 
+from .masking import mask
 from .storage import Storage
 
 log = logging.getLogger(__name__)
@@ -107,6 +108,10 @@ def _footer(token: str) -> tuple[str, str]:
            f'<a href="{html.escape(u)}" style="color:#3d3d3d">Abonelikten çık</a><br>'
            "Paper trading — gerçek emir verilmez, yatırım tavsiyesi değildir.")
     return text, htm
+
+
+# what Telegram answers when a chat is gone for good
+GONE = ("blocked", "chat not found", "deactivated", "kicked", "not a member", "upgraded to a supergroup")
 
 
 @dataclass
@@ -275,9 +280,9 @@ class OutboxSender:
             )
             body = r.json() if hasattr(r, "json") else {}
             if not body.get("ok", False):
-                # the user blocked the bot or deleted the chat: stop sending to them
+                # the user blocked the bot, deleted the chat or removed the bot from the group: forget them
                 desc = str(body.get("description", ""))
-                if "blocked" in desc or "chat not found" in desc or "deactivated" in desc:
+                if any(x in desc for x in GONE):
                     sub = self.storage.get_subscriber("telegram", m["address"])
                     if sub:
                         self.storage.delete_subscriber(sub["token"])
@@ -297,7 +302,7 @@ class OutboxSender:
             except Exception as e:
                 retry = min(3600, 30 * 2 ** m["attempts"])
                 log.warning("Sending %s #%d failed (%s), retry in %ds", m["channel"], m["id"], e, retry)
-                self.storage.mark_failed(m["id"], str(e), retry)
+                self.storage.mark_failed(m["id"], mask(str(e)), retry)
         return sent
 
     def _loop(self) -> None:

@@ -26,15 +26,15 @@ from .config import DEFAULT_CONFIG, ROOT, load_config
 
 
 def setup_logging(log_dir: Path | None) -> None:
+    from .masking import MaskingFormatter
+
     handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
     if log_dir:
         log_dir.mkdir(parents=True, exist_ok=True)
         handlers.append(RotatingFileHandler(log_dir / "engine.log", maxBytes=5_000_000, backupCount=5, encoding="utf-8"))
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
-        handlers=handlers,
-    )
+    for h in handlers:
+        h.setFormatter(MaskingFormatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s"))
+    logging.basicConfig(level=logging.INFO, handlers=handlers)
     logging.Formatter.converter = __import__("time").gmtime  # log times in UTC
 
 

@@ -2,20 +2,23 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { memory, upstash } from "../server/store.ts"
-import { dayOf, votes } from "../server/votes.ts"
+import { CROWD } from "../src/lib/forecast.ts"
+import { dayOf, network, votes } from "../server/votes.ts"
 
 const NOON = Date.UTC(2027, 0, 5, 12)
 const DAY = 86_400_000
 const today = dayOf(NOON)
 const id = (n: number) => n.toString(16).padStart(32, "0")
 
+let sites = 0
 function site() {
+  const home = `10.0.0.${++sites}` // the function remembers addresses between requests, so every test gets its own
   const data: Record<string, Record<string, string>> = {}
   const store = memory(data)
   const call = async (path: string, init: { player?: number; ip?: string; body?: unknown; now?: number } = {}) => {
     const req = new Request("https://x.app/api/tahmin" + path, {
       method: "body" in init ? "POST" : "GET",
-      headers: { "x-real-ip": init.ip ?? "1.1.1.1", ...(init.player !== undefined && { "x-player": id(init.player) }) },
+      headers: { "x-real-ip": init.ip ?? home, ...(init.player !== undefined && { "x-player": id(init.player) }) },
       ...("body" in init && { body: typeof init.body === "string" ? init.body : JSON.stringify(init.body) }),
     })
     const r = await votes(req, store, "secret", init.now ?? NOON)
@@ -40,12 +43,12 @@ test("one vote a day and player, the first one stands", async () => {
 test("today's counts stay hidden until one has voted, past days are open to all", async () => {
   const { call } = site()
   await call("?me", { player: 1, body: { day: today, side: "u" } })
-  const all = await call("?day=1")
+  const all = await call("?day=" + today)
   assert.deepEqual([all.today, all.days], [today, {}])
   assert.match(String(all.cache), /s-maxage/)
   const stranger = await call("?me", { player: 9 })
   assert.deepEqual([stranger.side, stranger.counts, stranger.cache], [null, undefined, "no-store"])
-  assert.deepEqual((await call("", { now: NOON + DAY })).days, { [today]: [1, 0] })
+  assert.deepEqual((await call("?day=" + (today + 1), { now: NOON + DAY })).days, { [today]: [1, 0] })
 })
 
 test("a question closes at midnight UTC and none can be answered ahead", async () => {
@@ -70,9 +73,48 @@ test("one connection cannot flood the vote, and gets a new allowance the next da
   const { call } = site()
   const codes: number[] = []
   for (let i = 0; i < 32; i++) codes.push((await call("?me", { player: i, body: { day: today, side: "u" } })).status)
-  assert.deepEqual([codes.filter((c) => c === 200).length, codes.at(-1)], [30, 429])
+  const taken = codes.filter((c) => c === 200).length
+  assert.ok(taken < CROWD, "one connection alone must not look like a crowd")
+  assert.deepEqual([codes.lastIndexOf(200), codes.at(-1)], [taken - 1, 429])
+  assert.deepEqual((await call("?me", { player: 0 })).counts, [taken, 0])
+  assert.equal((await call("?me", { player: 31 })).side, null) // a refused vote leaves no trace
+  assert.equal((await call("?me", { player: 0, body: { day: today, side: "d" } })).side, "u") // who has voted is not locked out
   assert.equal((await call("?me", { player: 40, ip: "2.2.2.2", body: { day: today, side: "u" } })).status, 200)
   assert.equal((await call("?me", { player: 41, body: { day: today + 1, side: "u" }, now: NOON + DAY })).status, 200)
+})
+
+test("asking again does not use up the votes of a shared connection", async () => {
+  const { call } = site()
+  for (let i = 0; i < 30; i++) await call("?me", { player: 1, body: { day: today, side: "u" } })
+  assert.equal((await call("?me", { player: 2, body: { day: today, side: "u" } })).status, 200)
+})
+
+test("a home with IPv6 counts as one connection", async () => {
+  assert.equal(network("2001:db8:0:12::1"), network("2001:0DB8:0000:0012:ffff:1:2:3"))
+  assert.notEqual(network("2001:db8:0:12::1"), network("2001:db8:0:13::1"))
+  assert.deepEqual([network("::ffff:1.2.3.4"), network(" 1.2.3.4 "), network("::1"), network("")], ["1.2.3.4", "1.2.3.4", "0:0:0:0", ""])
+  const { call } = site()
+  let taken = 0
+  for (let i = 0; i < 40; i++) taken += Number((await call("?me", { player: i, ip: "2001:db8:7:7::" + i.toString(16), body: { day: today, side: "u" } })).status === 200)
+  assert.ok(taken < CROWD)
+})
+
+test("junk costs no command, and nobody can ask without end", async () => {
+  let commands = 0
+  const real = memory()
+  const ask = (path: string, ip: string, method = "GET", now = NOON) =>
+    votes(new Request("https://x.app/api/tahmin" + path, { method, headers: { "x-real-ip": ip, "x-player": id(1) } }), (c) => ((commands += c.length), real(c)), "s", now)
+  for (const path of ["", "?junk=1", "?day=1", "?day=" + (today + 2), `?day=${today}&x=1`, "?day=0" + today, "?me&x=2", "?me=1", "?me&me", "?day=1e4"])
+    assert.equal((await ask(path, "198.51.100.1")).status, 400, path)
+  for (const method of ["PUT", "DELETE", "HEAD"]) assert.equal((await ask("?day=" + today, "198.51.100.1", method)).status, 400, method)
+  assert.equal(commands, 0)
+  for (const day of [today - 1, today, today + 1]) assert.equal((await ask("?day=" + day, "198.51.100.1")).status, 200) // a clock may be wrong
+  commands = 0
+  for (let i = 0; i < 500; i++) await ask("?me", "198.51.100.2")
+  assert.ok(commands <= 120, String(commands))
+  assert.equal((await ask("?me", "198.51.100.2")).status, 429)
+  assert.equal((await ask("?me", "198.51.100.3")).status, 200)
+  assert.equal((await ask("?me", "198.51.100.2", "GET", NOON + 61_000)).status, 200)
 })
 
 test("votes of a preview do not mix with the real ones", async () => {
@@ -90,7 +132,7 @@ test("neither the player's number nor the address is stored", async () => {
 })
 
 test("without a store the game is closed, a broken one gives an error and no crash", async () => {
-  const req = () => new Request("https://x.app/api/tahmin")
+  const req = () => new Request("https://x.app/api/tahmin?day=" + dayOf(Date.now()))
   assert.equal((await votes(req(), null, "")).status, 503)
   const quiet = console.error
   console.error = () => {}

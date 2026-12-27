@@ -414,7 +414,7 @@ const tr = {
         ? [
             {
               h: "Günün grafiği oyunu",
-              p: "Oy verirsen tarayıcın rastgele bir numara üretir ve oylarını kendinde saklar. Bize oyun ve bu numaranın geri çevrilemeyen bir özeti gelir; adını bilmeyiz. Aynı bağlantıdan yüzlerce oy gelmesin diye internet adresinin özeti yaklaşık bir gün tutulur. Son oyundan 180 gün sonra kaydın silinir, geriye yalnız toplam oy sayıları kalır. Kayıtlar Upstash'in sunucularında durur. Tarayıcının site verilerini silersen numaran da silinir.",
+              p: "Oy verirsen tarayıcın rastgele bir numara üretir ve oylarını kendinde saklar. Oyunla birlikte bu numara da bize gelir; numaranın kendisini değil, yalnız geri çevrilemeyen bir özetini saklarız ve adını bilmeyiz. Aynı bağlantıdan çok sayıda oy gelmesin diye internet adresinin özeti yaklaşık bir gün tutulur. Son oyundan 180 gün sonra kaydın silinir, geriye yalnız toplam oy sayıları kalır. Kayıtlar Upstash'in sunucularında durur. Tarayıcının site verilerini silersen numaran da silinir.",
             },
           ]
         : []),
@@ -431,14 +431,15 @@ const tr = {
         h: "Ne kadar saklıyoruz?",
         p: (
           <>
-            Abone olduğun sürece. {code("/iptal")} yazdığında ya da botu engellediğinde kaydın hemen silinir. Gönderilmiş bildirim kayıtları 30 gün sonra otomatik
-            silinir.
+            Abone olduğun sürece. {code("/iptal")} yazdığında kaydın hemen silinir. Botu engellersen ya da gruptan çıkarırsan bir sonraki bildirim
+            gönderilemeyince silinir. Yalnız dil seçtiysen o seçim {code("/iptal")} yazana kadar kalır. Gönderilmiş bildirim kayıtları 30 gün sonra otomatik
+            silinir. Kaybolmasın diye her gün yedek alırız; silinen kayıt yedeklerde yaklaşık 14 gün daha kalır, sonra oradan da gider.
           </>
         ),
       },
       {
         h: "Veriler nerede?",
-        p: `Botların çalıştığı bilgisayarda saklanır, bu siteye konmaz. Bildirimler Telegram üzerinden iletilir${s.email ? ", e-postalar bir e-posta gönderim hizmeti aracılığıyla" : ""}; bu yurt dışına aktarım açık rızan kapsamındadır.`,
+        p: `Botların çalıştığı makinede saklanır (şu an Almanya'daki bir sunucu), bu siteye konmaz. Günlük yedeğin bir kopyası site sahibinin bilgisayarında ve bulut klasöründe durur. Bildirimler Telegram üzerinden iletilir${s.email ? ", e-postalar bir e-posta gönderim hizmeti aracılığıyla" : ""}; bu yurt dışına aktarım açık rızan kapsamındadır.`,
       },
       {
         h: "Hakların",
@@ -878,7 +879,7 @@ const en: typeof tr = {
         ? [
             {
               h: "The chart of the day game",
-              p: "When you vote, your browser makes up a random number and keeps your votes. We receive the vote and a digest of that number that cannot be turned back; we do not know who you are. A digest of your internet address is kept for about a day, so that nobody votes hundreds of times. Your record is deleted 180 days after your last vote and only the totals remain. The records lie on the servers of Upstash. If you clear this site's data in your browser, the number is gone as well.",
+              p: "When you vote, your browser makes up a random number and keeps your votes. The number reaches us together with your vote; we do not store the number itself, only a digest of it that cannot be turned back, and we do not know who you are. A digest of your internet address is kept for about a day, so that nobody votes many times. Your record is deleted 180 days after your last vote and only the totals remain. The records lie on the servers of Upstash. If you clear this site's data in your browser, the number is gone as well.",
             },
           ]
         : []),
@@ -895,14 +896,15 @@ const en: typeof tr = {
         h: "How long do we keep it?",
         p: (
           <>
-            As long as you are subscribed. Your record is deleted when you write {code("/unsubscribe")}, or when an alert finds the bot blocked. Records of sent alerts
-            are deleted after 30 days.
+            As long as you are subscribed. Your record is deleted at once when you write {code("/unsubscribe")}, and when an alert finds the bot blocked or
+            removed from the group. If you only chose a language, that stays until you write {code("/unsubscribe")}. Records of sent alerts are deleted after
+            30 days. A backup is made every day; a deleted record stays in the backups for about 14 more days and then leaves them as well.
           </>
         ),
       },
       {
         h: "Where is the data?",
-        p: `On the computer that runs the bots; it is not put on this site. Alerts travel through Telegram${s.email ? ", e-mails through an e-mail delivery service" : ""}; your consent covers this transfer abroad.`,
+        p: `On the machine that runs the bots (now a server in Germany); it is not put on this site. A copy of the daily backup lies on the site owner's computer and in their cloud folder. Alerts travel through Telegram${s.email ? ", e-mails through an e-mail delivery service" : ""}; your consent covers this transfer abroad.`,
       },
       {
         h: "Your rights",

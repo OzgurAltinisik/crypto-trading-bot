@@ -47,6 +47,39 @@ def test_unauthorized_chat_gets_its_id(bot_env):
     assert cmds.handle_update(msg("hello")) is None
 
 
+def test_one_person_in_many_groups_has_one_allowance(bot_env):
+    cmds, _ = bot_env
+    cmds.public = True
+
+    def ask(group, person, **more):
+        m = msg("/durum", chat=group)
+        m["message"] |= {"from": {"id": person, "language_code": "tr"}, **more}
+        return "Çok hızlı" not in (cmds.handle_update(m) or ("", "Çok hızlı"))[1]
+
+    assert sum(ask(-g, 5) for g in range(1, 51)) == PER_MINUTE
+    assert ask(-1, 6)                                             # the others in the group still get their answers
+    hidden = [ask(-g, 1087968824, sender_chat={"id": -g}) for g in range(100, 150)]
+    assert all(hidden)                                            # admins of 50 groups who hide their name are not one person
+
+
+def test_prices_are_asked_for_once_in_ten_seconds(bot_env, monkeypatch):
+    cmds, _ = bot_env
+    now, asked = [1000.0], []
+    monkeypatch.setattr("cryptobot.telegram_bot.time.monotonic", lambda: now[0])
+
+    class Exchange:
+        def fetch_tickers(self, symbols):
+            asked.append(symbols)
+            return {s: {"last": 100.0 + len(asked)} for s in symbols}
+
+    cmds._exchange = Exchange()
+    assert cmds._fetch_prices(["BTC/USDT", "ETH/USDT"]) == {"BTC/USDT": 101.0, "ETH/USDT": 101.0}
+    assert cmds._fetch_prices(["ETH/USDT"]) == {"ETH/USDT": 101.0} and len(asked) == 1
+    assert cmds._fetch_prices(["SOL/USDT"]) == {"SOL/USDT": 102.0}      # not among the known ones
+    now[0] += 11
+    assert cmds._fetch_prices(["SOL/USDT"]) == {"SOL/USDT": 103.0}
+
+
 def test_a_chat_that_floods_is_told_once_and_the_others_are_not_affected(bot_env, monkeypatch):
     cmds, _ = bot_env
     now = [1000.0]

@@ -68,7 +68,7 @@ if [ ! -d "$APP_DIR/.git" ]; then
 fi
 cd "$APP_DIR"
 mkdir -p data/backups
-chown -R 1000:1000 data            # the container runs as uid 1000
+chown -R -h 1000:1000 data         # the container runs as uid 1000
 
 if [ ! -f .env ]; then
   cp .env.example .env
