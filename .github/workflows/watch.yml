@@ -1,0 +1,19 @@
+# Looks at the live site from outside: the bots send their state after every 4h candle. When they did not, this fails and GitHub writes an e-mail.
+# The watch on the server itself (deploy/watch.sh) cannot see that the whole machine is gone.
+name: Live bot
+on:
+  schedule:
+    - cron: "40 0,4,8,12,16,20 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  sending:
+    if: github.repository == 'OzgurAltinisik/crypto-trading-bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          saved=$(curl -fsS --retry 5 --retry-delay 20 --retry-all-errors https://kriptosinyal.vercel.app/veri/durum.json | jq -r .saved)
+          due=$(( ($(date +%s) - 1800) / 14400 * 14400 ))       # the newest candle that closed at least half an hour ago
+          echo "last sent $saved, due since $(date -u -d @$due +%FT%TZ)"
+          [ "$(date -d "$saved" +%s)" -ge "$due" ] || { echo "::error::The bots have sent nothing since $saved. Is the server still running?"; exit 1; }

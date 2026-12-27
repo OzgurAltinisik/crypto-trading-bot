@@ -7,8 +7,8 @@
 #   bash setup-server.sh
 #
 # Installs Docker (official apt repo), enables the firewall (SSH, 80, 443; on Oracle its own rules stay),
-# adds 2 GB swap, clones the repo to /opt/cryptobot, creates .env and a daily
-# database backup. Safe to run again.
+# adds 2 GB swap, clones the repo to /opt/cryptobot, creates .env, a daily
+# database backup and a watch that reports a stopped bot. Safe to run again.
 set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/OzgurAltinisik/crypto-trading-bot.git}"
@@ -76,8 +76,11 @@ if [ ! -f .env ]; then
   echo "    .env oluşturuldu (site herkese açık; davet linki istersen DASHBOARD_KEY doldur)"
 fi
 
-echo "==> Günlük veritabanı yedeği (03:15)"
+echo "==> Günlük veritabanı yedeği (03:15) ve nöbetçi (5 dakikada bir, .env'de ALARM_CHAT_ID varsa)"
 chmod +x deploy/*.sh
+cat > /etc/cron.d/cryptobot-watch <<EOF
+*/5 * * * * root $APP_DIR/deploy/watch.sh >> /var/log/cryptobot-watch.log 2>&1
+EOF
 cat > /etc/cron.d/cryptobot-backup <<EOF
 15 3 * * * root $APP_DIR/deploy/backup.sh >> /var/log/cryptobot-backup.log 2>&1
 EOF

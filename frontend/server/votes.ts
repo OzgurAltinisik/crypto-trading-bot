@@ -9,7 +9,6 @@ export type Store = (commands: (string | number)[][]) => Promise<unknown[]>
 const DAY = 86_400_000
 const KEEP = 180 * 86_400 // seconds a player stays known after the last vote
 const PER_ADDRESS = 30 // votes a day; whole mobile networks share an address
-const COUNTS = "t:counts"
 /** Days since 1970 in UTC. A day's vote is about the candle of the day after it. */
 export const dayOf = (now: number) => Math.floor(now / DAY)
 
@@ -17,10 +16,12 @@ const reply = (body: unknown, status = 200, cache = "no-store") => Response.json
 const refuse = (status: number, error: string) => reply({ error }, status)
 const pair = (v: unknown): [number, number] => (v as (string | number | null)[]).map(Number) as [number, number]
 
-/** GET: the counts of all days that are over. GET ?me: my vote today and today's counts, which nobody sees before voting. POST {day, side}. */
-export async function votes(req: Request, store: Store | null, secret: string, now = Date.now()): Promise<Response> {
+/** GET: the counts of all days that are over. GET ?me: my vote today and today's counts, which nobody sees before voting. POST {day, side}.
+ *  `space`: a preview of the site keeps its votes apart from the real ones in the same store. */
+export async function votes(req: Request, store: Store | null, secret: string, now = Date.now(), space = "t"): Promise<Response> {
   if (!store) return refuse(503, "closed")
   const today = dayOf(now)
+  const COUNTS = space + ":counts"
   const mine = req.method === "POST" || new URL(req.url).searchParams.has("me")
   try {
     if (!mine) {
@@ -37,7 +38,7 @@ export async function votes(req: Request, store: Store | null, secret: string, n
     const id = req.headers.get("x-player") ?? ""
     if (!/^[0-9a-f]{32}$/.test(id)) return refuse(422, "player")
     const hide = (text: string) => createHmac("sha256", secret).update(text).digest("hex").slice(0, 24) // the store never sees ids or addresses
-    const player = "t:p:" + hide(id)
+    const player = `${space}:p:` + hide(id)
     const counts = ["HMGET", COUNTS, `${today}:u`, `${today}:d`]
     if (req.method !== "POST") {
       const [side, n] = await store([["HGET", player, today], counts])
@@ -53,7 +54,7 @@ export async function votes(req: Request, store: Store | null, secret: string, n
     }
     if (vote.side !== "u" && vote.side !== "d") return refuse(422, "vote")
     if (vote.day !== today) return refuse(409, "over") // the page was left open over night
-    const address = `t:a:${today}:` + hide(today + (req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? ""))
+    const address = `${space}:a:${today}:` + hide(today + (req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? ""))
     const [seen] = await store([["INCR", address], ["EXPIRE", address, 90_000]])
     if (Number(seen) > PER_ADDRESS) return refuse(429, "many")
     const [first] = await store([["HSETNX", player, today, vote.side], ["EXPIRE", player, KEEP]])

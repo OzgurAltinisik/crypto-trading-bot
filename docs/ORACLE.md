@@ -106,4 +106,13 @@ sudo docker compose logs -f
 | Yeni kodu al | `sudo bash deploy/update.sh` |
 | Durdur | `sudo docker compose down` (veriler `data/` içinde kalır) |
 
+## Bot durursa haberin olsun
+
+- **Bot donar ya da kapanırsa:** sunucudaki nöbetçi (`deploy/watch.sh`, 5 dakikada bir) 10 dakika ses çıkmazsa Telegram'dan yazar, donan botu
+  bir kez yeniden başlatır, düzelince onu da yazar. `.env`'de `ALARM_CHAT_ID` senin sohbet numaran olmalı, boşsa susar.
+- **Makine tamamen giderse** oradan kimse yazamaz: `.github/workflows/watch.yml` siteye dışarıdan bakar. Botlar 4 saatlik mumdan sonra
+  veri göndermediyse GitHub e-posta atar. GitHub, depoda 60 gün hiçbir şey değişmezse bu kontrolü kapatır ve önceden haber verir.
+- **Yedek:** her gece `data/backups` içine. Windows'a günlük kopya: `scripts\windows\yedek-al.ps1 -Kur` (`data\sunucuda.txt` içinde
+  sunucunun adresi yazmalı), kopyalar `data\yedek` klasöründe.
+
 Bilgisayara geri dönmek istersen sunucuda durdur, `data/bot.db`'yi geri kopyala, `baslat.bat`'ı aç.

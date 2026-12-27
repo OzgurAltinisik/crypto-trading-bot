@@ -75,6 +75,13 @@ test("one connection cannot flood the vote, and gets a new allowance the next da
   assert.equal((await call("?me", { player: 41, body: { day: today + 1, side: "u" }, now: NOON + DAY })).status, 200)
 })
 
+test("votes of a preview do not mix with the real ones", async () => {
+  const data: Record<string, Record<string, string>> = {}
+  const vote = (space?: string) => votes(new Request("https://x.app/api/tahmin?me", { method: "POST", headers: { "x-player": id(1) }, body: JSON.stringify({ day: today, side: "u" }) }), memory(data), "s", NOON, space)
+  for (const space of ["preview", "preview", undefined]) assert.deepEqual(((await (await vote(space)).json()) as { counts: number[] }).counts, [1, 0])
+  assert.deepEqual([data["t:counts"], data["preview:counts"]], [{ [today + ":u"]: "1" }, { [today + ":u"]: "1" }])
+})
+
 test("neither the player's number nor the address is stored", async () => {
   const { call, data } = site()
   await call("?me", { player: 0xabcdef, ip: "203.0.113.7", body: { day: today, side: "u" } })

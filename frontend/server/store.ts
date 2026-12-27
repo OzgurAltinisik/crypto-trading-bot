@@ -1,4 +1,4 @@
-import type { Store } from "./votes"
+import type { Store } from "./votes.js"
 
 /** Upstash Redis over HTTPS. Vercel's marketplace and Upstash itself name the two variables differently. */
 export function upstash(env: Record<string, string | undefined>): { store: Store | null; secret: string } {
