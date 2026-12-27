@@ -11,6 +11,7 @@ from __future__ import annotations
 import io
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from functools import cached_property
 
 import numpy as np
 import pandas as pd
@@ -37,18 +38,30 @@ def atr(b: np.ndarray, n: int = 14) -> np.ndarray:
 
 
 class Side:
-    """One direction of the market, in prices where the swept wicks are highs and the trade is a short."""
+    """One direction of the market, in prices where the swept wicks are highs and the trade is a short.
 
-    def __init__(self, m1: np.ndarray, poc: np.ndarray):
-        self.m1, self.b = m1, resample(m1, BAR)
+    `minutes` are the real ones for both sides; `up` = -1 turns the market upside down."""
+
+    def __init__(self, minutes: np.ndarray, poc: np.ndarray, up: int = 1):
+        self.minutes, self.up = minutes, up
+        turn = (lambda x: x) if up == 1 else mirror
+        self.b = turn(resample(minutes, BAR))
         self.atr = atr(self.b)
-        self.ha_open, self.ha_close = heikin_ashi(resample(m1, DAY))
+        self.ha_open, self.ha_close = heikin_ashi(turn(resample(minutes, DAY)))
         h = self.b[:, H]
         self.touch = next_touch(h)
         day = np.minimum(np.arange(len(h)) // 6, len(poc) - 1)
         a, b = poc[np.maximum(day - 1, 0)], poc[day]
         self.between = (h > np.minimum(a, b)) & (h < np.maximum(a, b)) & (day > 0)
         self.wick = (h - np.maximum(self.b[:, O], self.b[:, C])) / np.abs(h)
+
+    @cached_property
+    def m1(self) -> np.ndarray:
+        """Every minute in the prices of this side. 150 MB for the mirrored one, so the live bot does without it."""
+        return self.minutes if self.up == 1 else mirror(self.minutes)
+
+    def highs(self, a: int, b: int) -> np.ndarray:
+        return self.minutes[a:b, H] if self.up == 1 else -self.minutes[a:b, L]
 
     def paired(self, i: int, k: int) -> bool:
         """Does wick i lie between two daily volume points, with a second wick close to it, and is it four days old at bar k?"""
@@ -62,7 +75,7 @@ class Market:
     def __init__(self, t0: pd.Timestamp, m1: np.ndarray, rates: pd.Series):
         self.t0, self.m1 = t0, m1
         poc = daily_poc(m1, 24, 5)
-        self.short, self.long = Side(m1, poc), Side(mirror(m1), -poc)
+        self.short, self.long = Side(m1, poc), Side(m1, -poc, -1)
         slots = pd.date_range(t0, periods=len(m1) // 480 + 2, freq="8h")
         self.rate = rates.reindex(slots, method="ffill").fillna(0).to_numpy()      # rate settled at minute 480 * i
         self.paid = np.r_[0, np.cumsum(self.rate)]
@@ -75,27 +88,27 @@ class Market:
         """Enter at the close of 4h bar k; leave at the stop, or when the daily Heikin-Ashi candle turns."""
         s = self.long if direction == 1 else self.short
         e = BAR * (k + 1)
-        if e >= len(s.m1):
+        if e >= len(self.m1):
             return None
         price = s.b[k, C]
         risk = STOP * s.atr[k]
-        stop, last = price + risk, min(e + MAX_DAYS * DAY, len(s.m1))
+        stop, last = price + risk, min(e + MAX_DAYS * DAY, len(self.m1))
         a, out, why = e, None, "time"
         while a < last:
             b = min((a // DAY + 1) * DAY, last)
-            hit = np.flatnonzero(s.m1[a:b, H] >= stop)
+            hit = np.flatnonzero(s.highs(a, b) >= stop)
             if len(hit):
                 a, why = a + int(hit[0]), "stop"
-                out = max(s.m1[a, O], stop)
+                out = max(s.up * self.m1[a, O], stop)
                 break
             d = b // DAY - 1
             if b % DAY == 0 and b - e >= DAY and s.ha_close[d] > s.ha_open[d]:
-                a, out, why = b - 1, s.m1[b - 1, C], "heikin-ashi"
+                a, out, why = b - 1, s.up * self.m1[b - 1, C], "heikin-ashi"
                 break
             a = b
         if out is None:
-            a, out = last - 1, s.m1[last - 1, C]
-            why = "open" if last == len(s.m1) else why
+            a, out = last - 1, s.up * self.m1[last - 1, C]
+            why = "open" if last == len(self.m1) else why
         carry = -direction * (self.paid[a // 480 + 1] - self.paid[e // 480 + 1]) * abs(price)
         return {"start": e, "end": a, "entry": abs(price), "exit": abs(out), "why": why, "risk_pct": risk / abs(price),
                 "r": (price - out + carry - COST * abs(price)) / risk}

@@ -1,11 +1,12 @@
 """Market data from Binance's public API (no API key needed)."""
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 import ccxt
 import pandas as pd
@@ -15,7 +16,23 @@ log = logging.getLogger(__name__)
 COLUMNS = ["timestamp", "open", "high", "low", "close", "volume"]
 
 
-def make_exchange(name: str = "binance") -> ccxt.Exchange:
+class Binance(ccxt.binance):
+    """Knows only the pairs it is made for. The whole list of 4,800 takes 130 MB to keep and 360 MB to read, more than a small server has."""
+
+    pairs: tuple[str, ...] = ()
+
+    def fetch_markets(self, params={}):
+        if not self.pairs:
+            return super().fetch_markets(params)
+        self.options |= {"crossMarginPairsData": [], "isolatedMarginPairsData": []}      # read by parse_markets, only for margin trading
+        ids = json.dumps([p.replace("/", "") for p in self.pairs], separators=(",", ":"))
+        return self.parse_markets(self.publicGetExchangeInfo({"symbols": ids})["symbols"])
+
+
+def make_exchange(name: str = "binance", pairs: Iterable[str] = ()) -> ccxt.Exchange:
+    """`pairs`: the only ones that will be asked for, like "BTC/USDT"; without them every pair is loaded."""
+    if name == "binance":
+        return Binance({"enableRateLimit": True, "pairs": tuple(sorted(set(pairs)))})
     return getattr(ccxt, name)({"enableRateLimit": True})
 
 

@@ -11,6 +11,7 @@ only what was known at its close, and the messages say that they are late.
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -49,6 +50,7 @@ class Feed:
         self.t0, a = self.history()
         self.epoch = int(self.t0.timestamp()) // 60
         self.old, self.last_close = len(a), float(a[-1, C])
+        self.disk, self.written = None, 0
         self.tail = np.empty((0, 5))
         if self.file.exists():
             with np.load(self.file) as z:
@@ -60,7 +62,7 @@ class Feed:
     def history(self) -> tuple[pd.Timestamp, np.ndarray]:
         if not data.file("BTC").exists():
             data.download("BTC")                               # a new machine: takes a couple of minutes
-        return data.load("BTC")
+        return data.load("BTC", mapped=True)
 
     def fetch(self, minute: int) -> np.ndarray:
         """Closed candles from `minute` on: time in ms, open, high, low, close, volume."""
@@ -110,8 +112,24 @@ class Feed:
     def since(self, minute: int) -> np.ndarray:
         return self.tail[max(0, minute - self.old):]
 
+    def minutes(self) -> np.ndarray:
+        """Everything since 2020 in one piece. It lies in a temporary file and takes disk cache instead of 150 MB of memory."""
+        if self.disk is None:
+            here = self.file.parent                            # /tmp can lie in memory on Linux; on Windows the data folder may be OneDrive's
+            here.mkdir(parents=True, exist_ok=True)
+            self.disk = tempfile.TemporaryFile(prefix="cryptobot-", dir=None if os.name == "nt" else here)
+            a = self.history()[1]
+            for i in range(0, len(a), 100_000):
+                np.ascontiguousarray(a[i:i + 100_000], float).tofile(self.disk)
+            self.written = self.old
+        self.disk.seek(0, os.SEEK_END)
+        self.tail[self.written - self.old:].tofile(self.disk)
+        self.disk.flush()
+        self.written = self.n
+        return np.asarray(np.memmap(self.disk, dtype=float, mode="r", shape=(self.n, 5)))
+
     def market(self, rates: pd.Series, until: int | None = None) -> Market:
-        return Market(self.t0, np.vstack([self.history()[1], self.tail])[:until], rates)
+        return Market(self.t0, self.minutes()[:until], rates)
 
     def minute(self, t) -> int:
         return int((_naive(t) - self.t0) / pd.Timedelta(minutes=1))

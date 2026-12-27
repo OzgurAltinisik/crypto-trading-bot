@@ -241,3 +241,21 @@ def test_storage_migrates_old_trades_table(tmp_path):
     s.save_trade(bot_id="b", symbol="X", entry_time="a", entry_price=1, exit_time="b", exit_price=1,
                  initial_stop=1, pnl_pct=0, pnl_usd=0, reason="r", balance_after=1, qty=2, position_pct=50)
     assert s.trades("b")[0]["position_pct"] == 50
+
+
+def test_the_exchange_loads_only_the_pairs_of_the_bots(monkeypatch):
+    from cryptobot.data import make_exchange
+    x = make_exchange("binance", ["SOL/USDT", "BTC/USDT", "BTC/USDT"])
+    asked = []
+
+    def info(params):
+        asked.append(params["symbols"])
+        return {"symbols": [{"symbol": s + "USDT", "status": "TRADING", "baseAsset": s, "quoteAsset": "USDT", "baseAssetPrecision": 8, "quotePrecision": 8,
+                             "quoteAssetPrecision": 8, "isSpotTradingAllowed": True, "isMarginTradingAllowed": True, "permissions": ["SPOT"], "orderTypes": [],
+                             "filters": [{"filterType": "PRICE_FILTER", "minPrice": "0.01", "maxPrice": "9", "tickSize": "0.01"}]} for s in ("BTC", "SOL")]}
+
+    monkeypatch.setattr(x, "publicGetExchangeInfo", info)
+    monkeypatch.setattr(x, "publicGetKlines", lambda params: [[1, "1", "2", "0.5", "1.5", "9", 2, "9", 1, "1", "1", "0"]] if params["symbol"] == "SOLUSDT" else [])
+    assert x.fetch_ohlcv("SOL/USDT", "4h") == [[1, 1.0, 2.0, 0.5, 1.5, 9.0]]
+    assert asked == ['["BTCUSDT","SOLUSDT"]'] and sorted(x.markets) == ["BTC/USDT", "SOL/USDT"]
+    assert make_exchange("binance").pairs == ()                               # research and experiments still see all of them

@@ -15,6 +15,8 @@ bakıldı, geriye yalnız bundan sonraki işlemler kaldı. Karar noktaları ilk 
 - Model bu sürede yeni işlemlerden öğrenmeye devam eder. Kod ya da ayar değişirse yeni sürüm olur, sayaç sıfırlanır.
   25 Aralık 2026'da `core.py`'de yalnız adlar ve açıklamalar değişti: 2020'den beri 6.678 durum ve 285 karar önceki kodla birebir
   aynı, sayaç sürüyor.
+  27 Aralık 2026'da `core.py` ve `ai_bot.py` dakikaları belleğe kopyalamadan, diskten okur oldu (küçük sunucu için). Aynı 6.678
+  durum ve 285 karar bit bit karşılaştırıldı, fark yok; sayaç sürüyor.
 
 ## Ne beklemeli?
 

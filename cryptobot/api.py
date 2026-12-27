@@ -88,7 +88,7 @@ class TTLCache:
 class Market:
     def __init__(self, config: AppConfig, exchange=None):
         self.config = config
-        self.exchange = exchange or make_exchange(config.exchange)
+        self.exchange = exchange or make_exchange(config.exchange, [b.symbol for b in config.bots])
         self.cache = TTLCache()
 
     def prices(self, symbols: list[str]) -> dict:

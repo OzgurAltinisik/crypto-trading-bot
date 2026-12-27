@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import io
+import struct
 import sys
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -101,9 +102,24 @@ def funding(coin: str) -> pd.Series:
     return pd.Series(d["rate"].to_numpy(), index=pd.to_datetime(d["time"], unit="ms"))
 
 
-def load(coin: str = "BTC") -> tuple[pd.Timestamp, np.ndarray]:
+def load(coin: str = "BTC", mapped: bool = False) -> tuple[pd.Timestamp, np.ndarray]:
+    """`mapped`: the candles stay in the file and only what is read comes into memory."""
     z = np.load(file(coin))
-    return pd.Timestamp(int(z["t0"]), unit="ms"), z["a"]
+    return pd.Timestamp(int(z["t0"]), unit="ms"), stored(file(coin), "a.npy") if mapped else z["a"]
+
+
+def stored(path: Path, name: str) -> np.ndarray:
+    """An array inside an uncompressed .npz (np.savez), read-only and straight from the disk."""
+    with zipfile.ZipFile(path) as z:
+        info = z.getinfo(name)
+        if info.compress_type != zipfile.ZIP_STORED:
+            return np.load(path)[name.removesuffix(".npy")]
+    with open(path, "rb") as f:
+        f.seek(info.header_offset + 26)
+        f.seek(info.header_offset + 30 + sum(struct.unpack("<HH", f.read(4))))       # the file name and the extra field stand before the data
+        version = np.lib.format.read_magic(f)
+        shape, fortran, dtype = (np.lib.format.read_array_header_1_0 if version == (1, 0) else np.lib.format.read_array_header_2_0)(f)
+        return np.asarray(np.memmap(f, dtype=dtype, mode="r", offset=f.tell(), shape=shape, order="F" if fortran else "C"))
 
 
 if __name__ == "__main__":

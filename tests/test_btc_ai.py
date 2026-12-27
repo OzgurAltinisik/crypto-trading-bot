@@ -3,11 +3,13 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from research.btc_ai.core import BAR, COST, DAY, STOP, Market, situations
+from research.btc_ai.core import BAR, COST, DAY, STOP, Market, Side, situations
 from research.btc_ai.flow import Flow
 from research.btc_ai.ideas import ride
 from research.btc_ai.ideas3 import broken, halfway_trades, near_bottom, near_top, video_rule
 from research.btc_ai.learner import PULL, ReportCards, learn
+from research.vh_lines import data
+from research.vh_lines.engine import daily_poc, mirror
 
 
 def market(days=130, seed=3):
@@ -163,3 +165,22 @@ def test_the_new_ideas_know_nothing_of_the_future():
         assert (far[i - 251] - min(year)) / (max(year) - min(year)) <= 0.2
         assert c[i] > d["high"].iloc[i - 20: i].max() if up == 1 else c[i] < d["low"].iloc[i - 20: i].min()
         assert abs(pct - 100 * (up * (d["open"].iloc[i + 11] / d["open"].iloc[i + 1] - 1) - 0.0025)) < 1e-9
+
+
+def test_the_upside_down_side_needs_no_copy_of_the_minutes():
+    m = market()
+    poc = daily_poc(m.m1, 24, 5)
+    copy = Side(mirror(m.m1), -poc)                                           # how it was until 27 Dec 2026
+    for name in ("b", "atr", "ha_open", "ha_close", "touch", "between", "wick", "m1"):
+        assert getattr(m.long, name).tobytes() == getattr(copy, name).tobytes(), name
+    assert m.long.minutes is m.m1 and all(np.array_equal(m.long.highs(a, a + 700), copy.m1[a:a + 700, 1]) for a in range(0, len(m.m1) - 700, 9001))
+
+
+def test_minutes_are_read_straight_from_the_disk(tmp_path):
+    x = np.random.default_rng(0).normal(size=(1000, 5))
+    for i, a in enumerate((x, np.asfortranarray(x))):
+        np.savez(tmp_path / f"{i}.npz", t0=1, a=a)
+        got = data.stored(tmp_path / f"{i}.npz", "a.npy")
+        assert np.array_equal(got, x) and isinstance(got.base, np.memmap)
+    np.savez_compressed(tmp_path / "c.npz", t0=1, a=x)
+    assert np.array_equal(data.stored(tmp_path / "c.npz", "a.npy"), x)        # a packed file still works, in memory

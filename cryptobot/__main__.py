@@ -77,7 +77,7 @@ def cmd_optimize(cfg, args):
         combos = expand_grid(e.get("base", {}), e["grid"])
         # a year of extra history before the first window warms up every indicator
         since = pd.Timestamp(e["start"], tz="UTC") - pd.DateOffset(years=1)
-        candles = fetch_history(make_exchange(cfg.exchange), e["symbol"], e["timeframe"], since,
+        candles = fetch_history(make_exchange(cfg.exchange, [e["symbol"]]), e["symbol"], e["timeframe"], since,
                                 cache_dir=cfg.cache_dir)
         print(f"===== {name}: {e['strategy']} {e['symbol']} {e['timeframe']} — {len(combos)} parameter sets =====")
         windows = walk_forward(

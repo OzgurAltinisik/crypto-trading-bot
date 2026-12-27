@@ -207,7 +207,7 @@ def bot_class(cfg: BotConfig) -> type[LiveBot]:
 class Engine:
     def __init__(self, config: AppConfig, notifier: TelegramNotifier):
         self.config = config
-        self.exchange = make_exchange(config.exchange)
+        self.exchange = make_exchange(config.exchange, [b.symbol for b in config.bots])
         self.storage = Storage(config.db_path)
         self.notifier = notifier
         self.bots = [bot_class(b)(b, self.exchange, self.storage, notifier) for b in config.bots if b.enabled]

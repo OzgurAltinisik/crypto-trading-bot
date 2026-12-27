@@ -6,7 +6,7 @@ Botlar, Telegram bildirimleri ve siteye giden veriler Oracle'ın ücretsiz makin
 
 - Kayıtta gerçek bir kart gerekir (sanal ve ön ödemeli kart olmaz). Hesap ücretsiz kaldığı sürece para çekilmez; küçük bir doğrulama tutarı görünüp geri döner.
 - Kayıt bazen reddedilir, makine oluştururken "Out of capacity" (yer yok) denebilir. İkisi de Oracle'dan kaynaklanır.
-- Oracle, 7 gün boyunca boş duran ücretsiz makineyi geri alabilir. Bu yüzden makineyi küçük seçiyoruz (2 GB bellek): bot onu boş göstermeyecek kadar kullanır.
+- Oracle, 7 gün boyunca boş duran ücretsiz makineyi geri alabilir: işlemci, ağ ve (yalnız Ampere'de) bellek kullanımı %20'nin altında kalırsa. Bot çok az harcadığı için bu olabilir; haber gelirse makineyi yeniden kurmak gerekir. Günlük yedeğin bir kopyasını bilgisayarında tut.
 - "Upgrade" düğmesine basma: ücretli hesaba geçirir.
 
 ## 1. Hesap aç
@@ -42,6 +42,10 @@ Sol üstteki menü → **Compute** → **Instances** → **Create instance**:
 | Networking | Yeni VCN ve yeni **public** subnet; **Automatically assign public IPv4 address** açık |
 | Add SSH keys | **Paste public keys** → az önce kopyaladığın satırı yapıştır |
 | Boot volume | Olduğu gibi bırak |
+
+**Ampere'de yer yoksa** ("Out of capacity" günlerce sürebilir) küçük makineyi seç: Shape → **Specialty and previous generation** →
+`VM.Standard.E2.1.Micro` ("Always Free-eligible"). 1 GB belleği bota yeter: hepsi birlikte en çok 200 MB kadar kullanıyor. Diğer
+satırlar aynı kalır.
 
 **Create** de. Bir iki dakika sonra durum **Running** olur ve **Public IP address** görünür. "Out of capacity" derse **Availability domain**'i değiştirip tekrar dene, olmazsa birkaç saat sonra.
 

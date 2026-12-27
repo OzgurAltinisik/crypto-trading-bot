@@ -88,7 +88,7 @@ def run_backtest(
     strat = bot.strategy
     if candles is None:
         warmup_start = start_ts - pd.Timedelta(milliseconds=timeframe_ms(bot.timeframe) * strat.warmup_bars)
-        candles = fetch_history(make_exchange(), bot.symbol, bot.timeframe, warmup_start, end_ts, cache_dir)
+        candles = fetch_history(make_exchange(pairs=[bot.symbol]), bot.symbol, bot.timeframe, warmup_start, end_ts, cache_dir)
 
     df = strat.prepare(candles)
     df = df[df.index >= start_ts]

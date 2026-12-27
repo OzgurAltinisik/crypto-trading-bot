@@ -9,6 +9,13 @@ $ErrorActionPreference = "Stop"
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 Set-Location $Root
 
+# bot bir sunucuya taşındıysa burada açılmaz: aynı bot iki yerde çalışırsa Telegram'da çakışırlar, işlemler iki kez kaydedilir
+if (Test-Path "data\sunucuda.txt") {
+    Write-Host "Bot artık sunucuda çalışıyor, burada başlatılmadı." -ForegroundColor Yellow
+    Write-Host "Buraya geri dönmek istersen önce sunucudakini durdur, sonra data\sunucuda.txt dosyasını sil."
+    exit
+}
+
 $Python = Join-Path $Root ".venv\Scripts\python.exe"
 if (-not (Test-Path $Python)) { Write-Host "Önce kurulumu çalıştır: scripts\windows\kurulum.bat" -ForegroundColor Red; exit 1 }
 if (-not (Test-Path "cryptobot\web\dist\index.html")) { Write-Host "Arayüz derlenmemiş: scripts\windows\kurulum.bat" -ForegroundColor Red; exit 1 }

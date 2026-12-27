@@ -49,5 +49,9 @@ jobs:
       - run: docker run -d --name web -p 8000:8000 cryptobot python -m cryptobot serve --host 0.0.0.0
       - run: curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8000/api/health
       - run: curl -fsS http://localhost:8000/ | grep -q 'id="root"'
+      # the small image of docker-compose.vercel.yml, with the memory it has to get by with
+      - run: docker build -t small --target bot .
+      - run: docker run -d --name small -m 400m --memory-swap 400m -p 8001:8000 small python -m cryptobot serve --host 0.0.0.0
+      - run: curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8001/api/health
       - if: failure()
-        run: docker logs web
+        run: docker logs web; docker logs small

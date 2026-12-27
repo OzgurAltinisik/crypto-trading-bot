@@ -174,3 +174,16 @@ def test_the_reason_and_the_notes_exist_in_english(tmp_path, eager):
     assert not set("\u00e7\u011f\u0131\u00f6\u015f\u00fc\u0130") & set("".join(sent))
     row = {"age": 5.4, "swept": 1, "trend": "none", "follow": False}
     assert reason(row, "en") == "a 5-day-old high was broken, bets on a turn back; no clear trend"
+
+
+def test_the_minutes_on_the_disk_are_the_history_and_everything_since(tmp_path):
+    m = market()
+    feed = Replay(tmp_path, m)
+    assert np.array_equal(feed.minutes(), m.m1[:feed.old])
+    for now in (feed.old + 7, feed.old + 7, feed.old + 5000):                 # nothing new in between: nothing is written twice
+        feed.now = now
+        feed.update()
+        before = feed.minutes()
+        assert np.array_equal(before, m.m1[:now]) and isinstance(before.base, np.memmap)
+    other = Replay(tmp_path, m)                                               # the website asks at the same time, with a file of its own
+    assert np.array_equal(other.minutes(), m.m1[:other.n]) and np.array_equal(before, m.m1[:now])

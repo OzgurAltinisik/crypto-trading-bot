@@ -355,7 +355,7 @@ class TelegramCommands:
         try:
             if self._exchange is None:
                 from .data import make_exchange
-                self._exchange = make_exchange(self.config.exchange)  # own instance: not shared across threads
+                self._exchange = make_exchange(self.config.exchange, [b.symbol for b in self.config.bots])  # own instance: not shared across threads
             t = self._exchange.fetch_tickers(symbols)
             return {s: t[s]["last"] for s in symbols if s in t}
         except Exception:
